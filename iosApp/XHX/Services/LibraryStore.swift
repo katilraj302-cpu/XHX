@@ -46,13 +46,9 @@ final class LibraryStore: ObservableObject {
         guard query.count >= 2 else { searchResults = []; return }
         loading = true
         Task {
-            do {
-                searchResults = try await InnerTube.shared.search(query, limit: 40)
-                errorText = searchResults.isEmpty ? "No results." : nil
-            } catch {
-                searchResults = Self.sample.filter { $0.title.lowercased().contains(query.lowercased()) }
-                errorText = "Search failed — \(error.localizedDescription)"
-            }
+            let merged = await SourceRegistry.shared.searchAll(query, limitPerSource: 20)
+            searchResults = merged
+            errorText = merged.isEmpty ? "No results." : nil
             loading = false
         }
     }

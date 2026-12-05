@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RootTabView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var history: HistoryStore
+    @EnvironmentObject var downloads: DownloadManager
     @State private var tab: Int = 0
     @State private var showNowPlaying = false
 
@@ -31,6 +33,8 @@ struct RootTabView: View {
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(isPresented: $showNowPlaying)
                 .environmentObject(player)
+                .environmentObject(history)
+                .environmentObject(downloads)
         }
     }
 }

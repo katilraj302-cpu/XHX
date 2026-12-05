@@ -2,31 +2,20 @@ import SwiftUI
 
 struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var history: HistoryStore
+    @EnvironmentObject var downloads: DownloadManager
     @Binding var isPresented: Bool
     @State private var scrub: Double = 0
     @State private var scrubbing = false
+    @State private var showLyrics = false
+    @State private var showQueue = false
 
     var body: some View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
 
             VStack(spacing: 18) {
-                HStack {
-                    Button { isPresented = false } label: {
-                        Image(systemName: "chevron.down").font(.system(size: 18))
-                            .foregroundStyle(AppTheme.onSurfaceVariant)
-                    }.buttonStyle(.plain)
-                    Spacer()
-                    Text("NOW PLAYING").font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(AppTheme.onSurfaceVariant)
-                    Spacer()
-                    Button { player.aiMixEnabled.toggle() } label: {
-                        Image(systemName: "waveform.badge.magnifyingglass")
-                            .foregroundStyle(player.aiMixEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
-                    }.buttonStyle(.plain)
-                }
-                .padding(.top, 12)
-
+                topBar
                 artwork
 
                 VStack(spacing: 6) {
@@ -49,27 +38,38 @@ struct NowPlayingView: View {
                 }
 
                 slider
-
                 controls
-
-                HStack(spacing: 30) {
-                    Label("Lyrics", systemImage: "quote.bubble")
-                    Label("Shuffle", systemImage: "shuffle")
-                    Label("Up next", systemImage: "list.bullet")
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(AppTheme.onSurfaceVariant)
+                actionRow
 
                 if !player.status.isEmpty {
                     Text(player.status).font(.system(size: 11)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
-
                 Spacer()
             }
             .padding(.horizontal, 26)
         }
         .preferredColorScheme(.dark)
         .onAppear { scrub = player.progress }
+        .sheet(isPresented: $showLyrics) { LyricsView().environmentObject(player) }
+        .sheet(isPresented: $showQueue) { QueueView().environmentObject(player) }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button { isPresented = false } label: {
+                Image(systemName: "chevron.down").font(.system(size: 18))
+                    .foregroundStyle(AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
+            Spacer()
+            Text("NOW PLAYING").font(.system(size: 11, weight: .bold))
+                .foregroundStyle(AppTheme.onSurfaceVariant)
+            Spacer()
+            Button { player.aiMixEnabled.toggle() } label: {
+                Image(systemName: "waveform.badge.magnifyingglass")
+                    .foregroundStyle(player.aiMixEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
+        }
+        .padding(.top, 12)
     }
 
     private var artwork: some View {
@@ -142,6 +142,57 @@ struct NowPlayingView: View {
         }
         .foregroundStyle(AppTheme.onBackground)
         .buttonStyle(.plain)
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: 26) {
+            Button { if let c = player.current { history.toggleFavorite(c) } } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: favIcon).font(.system(size: 18))
+                        .foregroundStyle(isFav ? AppTheme.accent : AppTheme.onSurfaceVariant)
+                    Text("Liked").font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
+                }
+            }.buttonStyle(.plain)
+
+            Button { showLyrics = true } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "quote.bubble").font(.system(size: 18))
+                    Text("Lyrics").font(.system(size: 10))
+                }.foregroundStyle(AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
+
+            Button { player.shuffleEnabled.toggle() } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "shuffle").font(.system(size: 18))
+                    Text("Shuffle").font(.system(size: 10))
+                }.foregroundStyle(player.shuffleEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
+
+            Button { showQueue = true } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "list.bullet").font(.system(size: 18))
+                    Text("Up next").font(.system(size: 10))
+                }.foregroundStyle(AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
+
+            Button { if let c = player.current { download(c) } } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: downloadIcon).font(.system(size: 18))
+                        .foregroundStyle(isDownloaded ? AppTheme.accent : AppTheme.onSurfaceVariant)
+                    Text(isDownloaded ? "Saved" : "Save").font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
+                }
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private var isFav: Bool { player.current.map { history.isFavorite($0) } ?? false }
+    private var favIcon: String { isFav ? "heart.fill" : "heart" }
+    private var isDownloaded: Bool { player.current.map { downloads.isDownloaded($0) } ?? false }
+    private var isDownloading: Bool { player.current.map { downloads.downloading.contains($0.id) } ?? false }
+    private var downloadIcon: String { isDownloaded ? "arrow.down.circle.fill" : (isDownloading ? "arrow.down.circle" : "arrow.down.circle") }
+
+    private func download(_ t: YTTrack) {
+        if downloads.isDownloaded(t) { downloads.remove(t) } else { downloads.download(t) }
     }
 
     private func timeString(_ t: Double) -> String {

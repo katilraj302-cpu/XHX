@@ -47,39 +47,7 @@ struct PlaylistsView: View {
         }
         .background(AppTheme.background)
         .sheet(isPresented: $showSettings) {
-            SettingsView().environmentObject(player)
+            SettingsView()
         }
-    }
-}
-
-struct SettingsView: View {
-    @EnvironmentObject var player: PlayerModel
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationView {
-            Form {
-                Section("AI Mix (beta)") {
-                    Toggle("AI Mix (beta)", isOn: $player.aiMixEnabled)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Crossfade: \(Int(player.crossfadeSeconds))s")
-                        Slider(value: $player.crossfadeSeconds, in: 4...20, step: 1)
-                    }
-                    Text("AI Mix: 50-second samples, mixed like a DJ set")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("About") {
-                    HStack { Text("Version"); Spacer(); Text(MixBridge.version) }
-                    HStack { Text("Platform"); Spacer(); Text(MixBridge.platform) }
-                }
-            }
-            .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
     }
 }

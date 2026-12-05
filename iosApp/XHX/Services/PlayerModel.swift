@@ -24,6 +24,8 @@ final class PlayerModel: ObservableObject {
 
     // Settings
     @Published var crossfadeSeconds: Double = 12
+    @Published var shuffleEnabled = false
+    @Published var repeatAll = true
 
     private let deckA = AVPlayer()
     private let deckB = AVPlayer()
@@ -88,7 +90,13 @@ final class PlayerModel: ObservableObject {
 
     func next() {
         guard !queue.isEmpty else { return }
-        index = (index + 1) % queue.count
+        if shuffleEnabled, queue.count > 2 {
+            var n = Int.random(in: 0..<queue.count)
+            if n == index { n = (n + 1) % queue.count }
+            index = n
+        } else {
+            index = (index + 1) % queue.count
+        }
         Task { await load(queue[index], autoPlay: true) }
     }
 
@@ -96,6 +104,20 @@ final class PlayerModel: ObservableObject {
         guard !queue.isEmpty else { return }
         index = (index - 1 + queue.count) % queue.count
         Task { await load(queue[index], autoPlay: true) }
+    }
+
+    /// The queue after the current item (for the "Up next" sheet).
+    var upNext: [YTTrack] {
+        guard queue.count > 1, index < queue.count else { return [] }
+        let after = Array(queue[(index + 1)...])
+        let wrapped = Array(queue[..<index])
+        return after + wrapped
+    }
+
+    /// Play a specific item from "Up next".
+    func playUpNext(_ track: YTTrack) {
+        if let i = queue.firstIndex(of: track) { index = i }
+        Task { await load(track, autoPlay: true) }
     }
 
     func seek(to seconds: Double) {
@@ -117,7 +139,7 @@ final class PlayerModel: ObservableObject {
         current = track
 
         do {
-            let audio = try await InnerTube.shared.resolveAudio(videoId: track.id)
+            let audio = try await SourceRegistry.shared.resolveAudio(for: track)
             let item = AVPlayerItem(url: audio.url)
             item.audioTimePitchAlgorithm = .spectral
             active.replaceCurrentItem(with: item)
@@ -135,6 +157,7 @@ final class PlayerModel: ObservableObject {
             isBuffering = false
             status = ""
             startTicker()
+            if autoPlay { HistoryStore.shared.recordPlay(track) }
 
             // Kick off analysis of the current head (best effort) and preload next.
             Task.detached { [weak self] in
@@ -158,7 +181,7 @@ final class PlayerModel: ObservableObject {
         let nextTrack = queue[ni]
         standbyTrack = nextTrack
         do {
-            let audio = try await InnerTube.shared.resolveAudio(videoId: nextTrack.id)
+            let audio = try await SourceRegistry.shared.resolveAudio(for: nextTrack)
             let item = AVPlayerItem(url: audio.url)
             item.audioTimePitchAlgorithm = .spectral
             standby.replaceCurrentItem(with: item)

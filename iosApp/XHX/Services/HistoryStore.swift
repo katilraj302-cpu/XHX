@@ -1,0 +1,81 @@
+import Foundation
+import Combine
+
+/// A track flattened for persistence (avoids coupling stored data to YTTrack).
+struct StoredTrack: Codable, Hashable {
+    let id: String
+    let title: String
+    let artist: String
+    let duration: Double
+    let thumb: String?
+
+    init(_ t: YTTrack) {
+        id = t.id
+        title = t.title
+        artist = t.artist
+        duration = t.duration
+        thumb = t.thumbnail?.absoluteString
+    }
+
+    var track: YTTrack {
+        YTTrack(id: id, title: title, artist: artist, duration: duration,
+                thumbnail: thumb.flatMap { URL(string: $0) })
+    }
+}
+
+/// Liked songs, play history and play counts — persisted to UserDefaults.
+final class HistoryStore: ObservableObject {
+    static let shared = HistoryStore()
+
+    @Published private(set) var favorites: [YTTrack] = []
+    @Published private(set) var recent: [YTTrack] = []
+    @Published private(set) var playCounts: [String: Int] = [:]
+
+    private let favKey = "xhx.favorites.v1"
+    private let recentKey = "xhx.recent.v1"
+    private let countKey = "xhx.playcounts.v1"
+    private let maxRecent = 100
+
+    private init() { load() }
+
+    func isFavorite(_ t: YTTrack) -> Bool { favorites.contains { $0.id == t.id } }
+
+    func toggleFavorite(_ t: YTTrack) {
+        if let i = favorites.firstIndex(where: { $0.id == t.id }) {
+            favorites.remove(at: i)
+        } else {
+            favorites.insert(t, at: 0)
+        }
+        save()
+    }
+
+    func recordPlay(_ t: YTTrack) {
+        recent.removeAll { $0.id == t.id }
+        recent.insert(t, at: 0)
+        if recent.count > maxRecent { recent = Array(recent.prefix(maxRecent)) }
+        playCounts[t.id, default: 0] += 1
+        save()
+    }
+
+    // MARK: Persistence
+
+    private func load() {
+        let d = UserDefaults.standard
+        if let data = d.data(forKey: favKey), let arr = try? JSONDecoder().decode([StoredTrack].self, from: data) {
+            favorites = arr.map { $0.track }
+        }
+        if let data = d.data(forKey: recentKey), let arr = try? JSONDecoder().decode([StoredTrack].self, from: data) {
+            recent = arr.map { $0.track }
+        }
+        if let data = d.data(forKey: countKey), let m = try? JSONDecoder().decode([String: Int].self, from: data) {
+            playCounts = m
+        }
+    }
+
+    private func save() {
+        let d = UserDefaults.standard
+        if let data = try? JSONEncoder().encode(favorites.map(StoredTrack.init)) { d.set(data, forKey: favKey) }
+        if let data = try? JSONEncoder().encode(recent.map(StoredTrack.init)) { d.set(data, forKey: recentKey) }
+        if let data = try? JSONEncoder().encode(playCounts) { d.set(data, forKey: countKey) }
+    }
+}
