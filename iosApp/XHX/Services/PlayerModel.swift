@@ -249,11 +249,13 @@ final class PlayerModel: ObservableObject {
         fadeStarted = true
         let start = cue > 0 ? cue : 0
         standby.seek(to: CMTime(seconds: start, preferredTimescale: 600)) { [weak self] _ in
-            guard let self else { return }
-            self.standby.rate = Float(rate)
-            self.standby.play()
-            self.fadeStartTime = Date()
-            self.runFadeRamp(duration: fade)
+            Task { @MainActor in
+                guard let self else { return }
+                self.standby.rate = Float(rate)
+                self.standby.play()
+                self.fadeStartTime = Date()
+                self.runFadeRamp(duration: fade)
+            }
         }
     }
 
