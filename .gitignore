@@ -1,0 +1,17 @@
+# Gradle / Kotlin
+.gradle/
+build/
+*/build/
+local.properties
+# Xcode
+iosApp/*.xcodeproj/
+iosApp/XHX.xcodeproj/
+iosApp/build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+# Outputs
+*.ipa
+*.dSYM.zip
+# OS
+.DS_Store
