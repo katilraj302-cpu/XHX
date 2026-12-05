@@ -1,0 +1,304 @@
+import Foundation
+import AVFoundation
+import Combine
+
+/// Playback + AI Mix engine.
+///
+/// Two AVPlayer "decks" let us crossfade between tracks: the active deck plays the
+/// current song, the standby deck is pre-resolved and started at the planned cue
+/// point, then an equal-power volume ramp blends one into the other while the
+/// incoming deck is optionally rate-matched for a beat-matched transition.
+@MainActor
+final class PlayerModel: ObservableObject {
+
+    // Published state for the UI
+    @Published var current: YTTrack?
+    @Published var isPlaying = false
+    @Published var progress: Double = 0
+    @Published var duration: Double = 0
+    @Published var aiMixEnabled = true
+    @Published var status: String = ""
+    @Published var mixActive = false
+    @Published var mixSecondsLeft: Double = 0
+    @Published var isBuffering = false
+
+    // Settings
+    @Published var crossfadeSeconds: Double = 12
+
+    private let deckA = AVPlayer()
+    private let deckB = AVPlayer()
+    private var activeIsA = true
+    private var active: AVPlayer { activeIsA ? deckA : deckB }
+    private var standby: AVPlayer { activeIsA ? deckB : deckA }
+
+    private var queue: [YTTrack] = []
+    private var index = 0
+    private var ticker: Timer?
+    private var fadeTimer: Timer?
+    private var analyzing: Set<String> = []
+
+    private var outgoingAnalysis: TrackAnalysisLite?
+    private var incomingAnalysis: TrackAnalysisLite?
+    private var standbyTrack: YTTrack?
+    private var standbyReady = false
+    private var mixScheduled = false
+    private var fadeStarted = false
+    private var fadeStartTime: Date?
+    private var plannedFade: Double = 12
+
+    init() {
+        configureSession()
+        deckA.volume = 1
+        deckB.volume = 0
+        startTicker()
+    }
+
+    // MARK: Session
+
+    private func configureSession() {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, options: [])
+        try? s.setActive(true)
+    }
+
+    // MARK: Public controls
+
+    func setQueue(_ tracks: [YTTrack], startAt i: Int = 0) {
+        queue = tracks
+        index = max(0, min(i, tracks.count - 1))
+        guard !tracks.isEmpty else { return }
+        Task { await load(tracks[index], autoPlay: true) }
+    }
+
+    func playTrack(_ track: YTTrack, in list: [YTTrack]) {
+        queue = list
+        index = list.firstIndex(of: track) ?? 0
+        Task { await load(track, autoPlay: true) }
+    }
+
+    func togglePlay() {
+        if isPlaying {
+            active.pause()
+            isPlaying = false
+        } else {
+            active.play()
+            isPlaying = true
+        }
+    }
+
+    func next() {
+        guard !queue.isEmpty else { return }
+        index = (index + 1) % queue.count
+        Task { await load(queue[index], autoPlay: true) }
+    }
+
+    func previous() {
+        guard !queue.isEmpty else { return }
+        index = (index - 1 + queue.count) % queue.count
+        Task { await load(queue[index], autoPlay: true) }
+    }
+
+    func seek(to seconds: Double) {
+        let t = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        active.seek(to: t)
+    }
+
+    // MARK: Loading
+
+    private func load(_ track: YTTrack, autoPlay: Bool) async {
+        isBuffering = true
+        status = "Resolving \(track.title)…"
+        mixActive = false
+        mixScheduled = false
+        fadeStarted = false
+        standbyReady = false
+        standbyTrack = nil
+        outgoingAnalysis = nil
+        current = track
+
+        do {
+            let audio = try await InnerTube.shared.resolveAudio(videoId: track.id)
+            let item = AVPlayerItem(url: audio.url)
+            item.audioTimePitchAlgorithm = .spectral
+            active.replaceCurrentItem(with: item)
+            active.volume = 1
+            standby.pause()
+            standby.volume = 0
+            standby.replaceCurrentItem(with: nil)
+
+            duration = track.duration > 0 ? track.duration : audio.approxDuration
+            progress = 0
+            if autoPlay {
+                active.play()
+                isPlaying = true
+            }
+            isBuffering = false
+            status = ""
+            startTicker()
+
+            // Kick off analysis of the current head (best effort) and preload next.
+            Task.detached { [weak self] in
+                guard let self else { return }
+                if let a = await AudioAnalysis.analyze(url: audio.url, seconds: 30) {
+                    await MainActor.run { self.outgoingAnalysis = a }
+                } else {
+                    await MainActor.run { self.outgoingAnalysis = AudioAnalysis.fromMetadata(duration: self.duration) }
+                }
+            }
+            await preloadNext()
+        } catch {
+            isBuffering = false
+            status = "Playback error: \(error.localizedDescription)"
+        }
+    }
+
+    private func preloadNext() async {
+        guard aiMixEnabled, !queue.isEmpty, queue.count > 1 else { return }
+        let ni = (index + 1) % queue.count
+        let nextTrack = queue[ni]
+        standbyTrack = nextTrack
+        do {
+            let audio = try await InnerTube.shared.resolveAudio(videoId: nextTrack.id)
+            let item = AVPlayerItem(url: audio.url)
+            item.audioTimePitchAlgorithm = .spectral
+            standby.replaceCurrentItem(with: item)
+            standby.volume = 0
+            standbyReady = true
+            let meta = nextTrack.duration > 0 ? nextTrack.duration : audio.approxDuration
+            if let a = await AudioAnalysis.analyze(url: audio.url, seconds: 30) {
+                incomingAnalysis = a
+            } else {
+                incomingAnalysis = AudioAnalysis.fromMetadata(duration: meta)
+            }
+        } catch {
+            standbyReady = false
+        }
+    }
+
+    // MARK: Tick — progress + mix scheduling
+
+    private func startTicker() {
+        ticker?.invalidate()
+        ticker = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+    }
+
+    private func tick() {
+        guard let item = active.currentItem else { return }
+        let t = active.currentTime().seconds
+        if t.isFinite { progress = t }
+        if duration <= 0 {
+            let d = item.duration.seconds
+            if d.isFinite && d > 0 { duration = d }
+        }
+        guard aiMixEnabled, !mixScheduled, standbyReady, let next = standbyTrack else { return }
+        guard duration > 0, t.isFinite else { return }
+
+        let out = outgoingAnalysis ?? AudioAnalysis.fromMetadata(duration: duration)
+        let inc = incomingAnalysis ?? AudioAnalysis.fromMetadata(duration: next.duration)
+        let boundary = planBoundary(out: out, duration: duration)
+        guard boundary > 5 else { return }
+
+        let decision = MixBridge.plan(out: out, incoming: inc, boundary: boundary,
+                                      crossfadeSeconds: crossfadeSeconds, title: current?.title ?? "")
+        guard decision.shouldStart else {
+            // plain crossfade fallback
+            scheduleFade(lead: min(6, max(3, boundary * 0.05)), fade: min(6, max(3, crossfadeSeconds / 2)),
+                         rate: 1.0, cue: decision.incomingCueTime, bassSwap: false)
+            mixScheduled = true
+            return
+        }
+        let lead = max(1.0, decision.fadeSeconds)
+        scheduleFade(lead: lead, fade: decision.fadeSeconds, rate: decision.incomingPlaybackRate,
+                     cue: decision.incomingCueTime, bassSwap: decision.bassSwap)
+        mixScheduled = true
+    }
+
+    private func planBoundary(out: TrackAnalysisLite, duration: Double) -> Double {
+        // Prefer an analyzed content end; otherwise transition near the outro.
+        if out.contentEnd > 5 && out.contentEnd <= duration + 1 { return out.contentEnd }
+        if out.outroStart > 5 { return out.outroStart }
+        return max(0, duration - 2)
+    }
+
+    private func scheduleFade(lead: Double, fade: Double, rate: Double, cue: Double, bassSwap: Bool) {
+        let startAt = max(0, (duration) - lead)
+        plannedFade = fade
+        fadeStartTime = nil
+
+        // Watch until we reach the start point, then run the blend.
+        let watch = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self else { timer.invalidate(); return }
+                let t = self.active.currentTime().seconds
+                guard t.isFinite else { return }
+                if t >= startAt - 0.05 {
+                    timer.invalidate()
+                    self.beginFade(fade: fade, rate: rate, cue: cue, bassSwap: bassSwap)
+                }
+            }
+        }
+        _ = watch
+    }
+
+    private func beginFade(fade: Double, rate: Double, cue: Double, bassSwap: Bool) {
+        guard standbyReady else { return }
+        mixActive = true
+        mixSecondsLeft = fade
+        fadeStarted = true
+        let start = cue > 0 ? cue : 0
+        standby.seek(to: CMTime(seconds: start, preferredTimescale: 600)) { [weak self] _ in
+            guard let self else { return }
+            self.standby.rate = Float(rate)
+            self.standby.play()
+            self.fadeStartTime = Date()
+            self.runFadeRamp(duration: fade)
+        }
+    }
+
+    private func runFadeRamp(duration fade: Double) {
+        fadeTimer?.invalidate()
+        let outDeck = active
+        let inDeck = standby
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self, let start = self.fadeStartTime else { timer.invalidate(); return }
+                let t = min(1.0, Date().timeIntervalSince(start) / fade)
+                // equal-power crossfade
+                let gOut = cos(t * .pi / 2)
+                let gIn = sin(t * .pi / 2)
+                outDeck.volume = Float(gOut)
+                inDeck.volume = Float(gIn)
+                self.mixSecondsLeft = max(0, fade * (1 - t))
+                if t >= 1.0 {
+                    timer.invalidate()
+                    self.finishFade()
+                }
+            }
+        }
+    }
+
+    private func finishFade() {
+        active.pause()
+        active.volume = 0
+        active.replaceCurrentItem(with: nil)
+        // swap decks
+        activeIsA.toggle()
+        active.volume = 1
+        isPlaying = true
+        mixActive = false
+        mixScheduled = false
+        fadeStarted = false
+        // advance queue
+        if !queue.isEmpty {
+            index = (index + 1) % queue.count
+            current = queue[index]
+        }
+        outgoingAnalysis = incomingAnalysis
+        duration = current?.duration ?? 0
+        progress = 0
+        standbyReady = false
+        Task { await preloadNext() }
+    }
+}

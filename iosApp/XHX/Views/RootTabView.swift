@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RootTabView: View {
+    @EnvironmentObject var player: PlayerModel
     @State private var tab: Int = 0
     @State private var showNowPlaying = false
 
@@ -8,22 +9,28 @@ struct RootTabView: View {
         ZStack(alignment: .bottom) {
             AppTheme.background.ignoresSafeArea()
 
-            TabView(selection: $tab) {
-                HomeView().tag(0)
-                PlaylistsView().tag(1)
-                PodcastsView().tag(2)
-                LibraryView().tag(3)
+            Group {
+                switch tab {
+                case 0: HomeView()
+                case 1: PlaylistsView()
+                case 2: PodcastsView()
+                case 3: LibraryView()
+                default: SearchView()
+                }
             }
-            .tabViewStyle(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             VStack(spacing: 0) {
-                MiniPlayerView(onTap: { showNowPlaying = true })
+                if player.current != nil {
+                    MiniPlayerView(onTap: { showNowPlaying = true })
+                }
                 TabBar(tab: $tab)
             }
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showNowPlaying) {
-            NowPlayingView()
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            NowPlayingView(isPresented: $showNowPlaying)
+                .environmentObject(player)
         }
     }
 }
@@ -34,6 +41,7 @@ private struct TabBar: View {
         ("Home", "house.fill"),
         ("Playlists", "music.note.list"),
         ("Podcasts", "dot.radiowaves.left.and.right"),
+        ("Search", "magnifyingglass"),
         ("Library", "books.vertical.fill")
     ]
     var body: some View {
@@ -43,8 +51,8 @@ private struct TabBar: View {
                     tab = i
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: items[i].1).font(.system(size: 20))
-                        Text(items[i].0).font(.system(size: 11))
+                        Image(systemName: items[i].1).font(.system(size: 19))
+                        Text(items[i].0).font(.system(size: 10))
                     }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(tab == i ? AppTheme.accent : AppTheme.onSurfaceVariant)
@@ -53,7 +61,7 @@ private struct TabBar: View {
             }
         }
         .padding(.top, 8)
-        .padding(.bottom, 26)
-        .background(.ultraThinMaterial)
+        .padding(.bottom, 24)
+        .background(AppTheme.tabBar)
     }
 }

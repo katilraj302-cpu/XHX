@@ -13,6 +13,11 @@ targets:
     platform: iOS
     sources:
       - path: XHX
+        excludes:
+          - "Info.plist"
+          - "Resources/**"
+      - path: XHX/Resources
+        buildPhase: resources
     info:
       path: XHX/Info.plist
       properties:
@@ -31,9 +36,13 @@ targets:
           - sf_pro_display_semibold.otf
           - metropolis_extrabold.ttf
           - tiny5_lcd_regular.ttf
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xhx.app
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         PRODUCT_NAME: XHX
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)

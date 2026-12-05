@@ -9,6 +9,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-13
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -21,10 +22,15 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Sanity check shared module (JVM compile)
-        run: ./gradlew :shared:compileKotlinJvm --no-daemon
+        run: ./gradlew :shared:compileKotlinJvm --no-daemon --console=plain
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodegen --version
 
       - name: Generate Xcode project
         working-directory: iosApp
@@ -33,26 +39,36 @@ jobs:
       - name: Build XHX.app (unsigned)
         working-directory: iosApp
         run: |
+          set -o pipefail
           xcodebuild \
             -project XHX.xcodeproj \
             -target XHX \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            CODE_SIGN_ENTITLEMENTS="" \
+            ENABLE_USER_SCRIPT_SANDBOXING=NO \
+            build | tail -100
 
       - name: Package unsigned IPA
         working-directory: iosApp
         run: |
+          set -e
+          APP=$(find build/Build/Products -name 'XHX.app' -maxdepth 3 | head -1)
+          echo "app: $APP"
+          rm -rf Payload XHX-unsigned.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/XHX.app Payload/
+          cp -R "$APP" Payload/
           zip -qr XHX-unsigned.ipa Payload
           ls -la XHX-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: XHX-unsigned-ipa
           path: iosApp/XHX-unsigned.ipa
+          if-no-files-found: warn

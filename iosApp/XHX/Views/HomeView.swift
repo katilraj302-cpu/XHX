@@ -1,19 +1,23 @@
 import SwiftUI
 
 struct HomeView: View {
-    private let chips = ["Relax", "Romance", "Feel good", "Party"]
-    private let songs = [
-        Track(id: "1", title: "Don't Worry (feat. Gurlez Akhtar)", artist: "Banda Bamb", duration: 199),
-        Track(id: "2", title: "Chitta Kurta (feat. Gurlez Akhtar)", artist: "Jordan Sandhu", duration: 181),
-        Track(id: "3", title: "I'ma Do My Thiiing", artist: "Sidhu Moose Wala", duration: 173),
-        Track(id: "4", title: "Top Fella", artist: "Banda Bamb", duration: 168),
-        Track(id: "5", title: "Diwali Pataka Hits", artist: "Various", duration: 210)
-    ]
+    @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var player: PlayerModel
+    private let chips = ["Relax", "Romance", "Feel good", "Party", "Workout", "Focus"]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Home").font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
+                HStack {
+                    Text("Home")
+                        .font(AppTheme.display(30, weight: .heavy))
+                    Spacer()
+                    AiMixBadge(enabled: player.aiMixEnabled) {
+                        player.aiMixEnabled.toggle()
+                    }
+                    .padding(.top, 6)
+                }
+                .padding(.top, 8)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -27,24 +31,89 @@ struct HomeView: View {
                     }
                 }
 
+                if let err = library.errorText {
+                    Text(err).font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant)
+                }
+
                 Text("Made for you").font(AppTheme.display(20, weight: .bold))
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    ForEach(songs) { t in
-                        VStack(alignment: .leading, spacing: 6) {
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(AppTheme.brandGradient.opacity(0.85))
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay(Image(systemName: "music.note").font(.system(size: 34)).foregroundStyle(.white.opacity(0.9)))
-                            Text(t.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                            Text(t.artist).font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                    ForEach(library.homeTracks) { t in
+                        Button {
+                            player.playTrack(t, in: library.homeTracks)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ArtworkTile(title: t.title, url: t.thumbnail)
+                                Text(t.title).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                Text(t.artist).font(.system(size: 12))
+                                    .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                            }
                         }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if library.loading {
+                    HStack(spacing: 8) {
+                        ProgressView().tint(AppTheme.accent)
+                        Text("Loading from YouTube Music…").font(.system(size: 12))
+                            .foregroundStyle(AppTheme.onSurfaceVariant)
                     }
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 140)
+            .padding(.bottom, 160)
         }
         .background(AppTheme.background)
+    }
+}
+
+struct ArtworkTile: View {
+    let title: String
+    let url: URL?
+
+    var body: some View {
+        Group {
+            if let url = url {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let img): img.resizable().scaledToFill()
+                    default: placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            AppTheme.brandGradient
+            Image(systemName: "music.note")
+                .font(.system(size: 30))
+                .foregroundStyle(.white.opacity(0.92))
+        }
+    }
+}
+
+struct AiMixBadge: View {
+    let enabled: Bool
+    var onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 5) {
+                Image(systemName: "waveform.badge.magnifyingglass").font(.system(size: 11))
+                Text(enabled ? "AI Mix ON" : "AI Mix OFF").font(.system(size: 11, weight: .bold))
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(enabled ? AnyShapeStyle(AppTheme.brandGradient) : AnyShapeStyle(AppTheme.surfaceVariant), in: Capsule())
+            .foregroundStyle(enabled ? .white : AppTheme.onSurfaceVariant)
+        }
+        .buttonStyle(.plain)
     }
 }

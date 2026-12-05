@@ -21,6 +21,7 @@ enum AppTheme {
     static let surfaceVariant = Color(hex: 0x22222B)
     static let onBackground = Color.white
     static let onSurfaceVariant = Color(hex: 0xB0B0BC)
+    static let tabBar = Color(hex: 0x121218)
 
     static let brandGradient = LinearGradient(
         colors: [accentSoft, accent],

@@ -1,8 +1,7 @@
 package com.xhx.shared
 
-/** Shared core of XHX (AI Mix engine, models, tuning will live here). */
-object XhxCore {
-    const val VERSION = "1.0.0"
-}
+/** Shared core entry points. Kept tiny so the iOS export surface is predictable. */
+fun xhxVersion(): String = "1.0.0"
 
+/** Human readable platform string, e.g. "iOS 17.2". */
 expect fun platformName(): String
