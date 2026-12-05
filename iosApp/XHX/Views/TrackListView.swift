@@ -48,8 +48,9 @@ struct TrackListView: View {
                     HStack(spacing: 6) {
                         Text(t.artist).font(.system(size: 12))
                             .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
-                        if t.sourceID == SourceID.jiosaavn {
-                            Text("JioSaavn").font(.system(size: 9, weight: .bold))
+                        if t.sourceID != SourceID.youtube {
+                            Text(SourceRegistry.shared.source(t.sourceID)?.displayName ?? t.sourceID)
+                                .font(.system(size: 9, weight: .bold))
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(AppTheme.surfaceVariant, in: Capsule())
                                 .foregroundStyle(AppTheme.onSurfaceVariant)

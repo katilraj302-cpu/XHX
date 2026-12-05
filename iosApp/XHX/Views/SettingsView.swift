@@ -24,7 +24,7 @@ struct SettingsView: View {
                 }
 
                 Section("Music sources") {
-                    ForEach(SourceRegistry.shared.all, id: \.id) { s in
+                    ForEach(Array(SourceRegistry.shared.all.enumerated()), id: \.offset) { _, s in
                         HStack {
                             Circle().fill(Color(hex: s.accentHex)).frame(width: 10, height: 10)
                             Text(s.displayName)
@@ -32,7 +32,7 @@ struct SettingsView: View {
                             Text(s.id).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Text("YouTube Music + JioSaavn. Baaki (SoundCloud/Tidal/Apple) aage add honge.")
+                    Text("YouTube Music + JioSaavn + SoundCloud. Baaki (Apple/Tidal/Spotify) auth ke saath aage.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 

@@ -16,6 +16,8 @@ protocol MusicSource: AnyObject {
 enum SourceID {
     static let youtube = "youtube"
     static let jiosaavn = "jiosaavn"
+    static let soundcloud = "soundcloud"
+    static let podcast = "podcast"
 }
 
 // MARK: - Namespaced ids
@@ -58,10 +60,13 @@ final class SourceRegistry {
 
     private(set) var all: [MusicSource] = []
     private var byID: [String: MusicSource] = [:]
+    /// Tracks whose audio URL is already known (e.g. podcast episodes).
+    private var directURLs: [String: PlayableAudio] = [:]
 
     private init() {
         register(InnerTubeSource())
         register(JioSaavnSource())
+        register(SoundCloudSource())
     }
 
     func register(_ s: MusicSource) {
@@ -71,12 +76,19 @@ final class SourceRegistry {
 
     func source(_ id: String) -> MusicSource? { byID[id] }
 
-    /// Resolve a playable URL: a downloaded copy first, then the owning source.
+    /// Register a track that can be played straight from a known URL.
+    func registerDirect(_ track: YTTrack, audio: PlayableAudio) {
+        directURLs[track.id] = audio
+    }
+
+    /// Resolve a playable URL: a downloaded copy first, then a known direct URL,
+    /// then the owning source.
     func resolveAudio(for track: YTTrack) async throws -> PlayableAudio {
         if let local = DownloadManager.shared.localURL(for: track) {
             return PlayableAudio(url: local, mimeType: DownloadManager.shared.mimeType(for: track) ?? "audio/mp4",
                                  bitrate: 0, approxDuration: track.duration)
         }
+        if let direct = directURLs[track.id] { return direct }
         guard let src = byID[track.sourceID] ?? byID[SourceID.youtube] else {
             throw StreamError.noFormats
         }
