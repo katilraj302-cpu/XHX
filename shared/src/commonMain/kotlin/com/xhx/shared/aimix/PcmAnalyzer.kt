@@ -1,6 +1,8 @@
 package com.xhx.shared.aimix
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -114,7 +116,7 @@ object PcmAnalyzer {
 
     private fun lowBandCurve(samples: FloatArray, sampleRate: Int): List<EnergySample> {
         // Cheap low-band (bass) proxy: one-pole low-pass then RMS in windows.
-        val alpha = (2.0 * Math.PI * 200.0 / sampleRate).coerceIn(0.001, 0.999)
+        val alpha = (2.0 * PI * 200.0 / sampleRate).coerceIn(0.001, 0.999)
         val win = max(1, (WINDOW_SECONDS * sampleRate).toInt())
         val hop = max(1, win / 2)
         val out = ArrayList<EnergySample>()
