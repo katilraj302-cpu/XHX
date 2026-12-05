@@ -26,7 +26,7 @@ enum JSParser {
 
     /// Returns a function that decodes a signature for the given player JS.
     static func signatureTransform(_ js: String) -> (String) -> String {
-        guard let (name, body) = findSignatureFunction(js) else { return { $0 } }
+        guard let (_, body) = findSignatureFunction(js) else { return { $0 } }
         let ops = parseOps(body, js: js)
         guard !ops.isEmpty else { return { $0 } }
         return { sig in applyOps(ops, to: Array(sig)).map { String($0) }.joined() }

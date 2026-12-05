@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Shared
 
 /// Bridge to the shared Kotlin AI Mix planner (`MixFacadeKt.planMixSimple`).
@@ -53,5 +54,10 @@ enum MixBridge {
     }
 
     static var version: String { PlatformKt.xhxVersion() }
-    static var platform: String { PlatformKt.platformName() }
+    /// Read straight from UIKit: the Kotlin `expect`/`actual` platform string
+    /// exports under the file name (`Platform_iosKt`), not `PlatformKt`, so we
+    /// keep this on the Swift side for a stable symbol.
+    static var platform: String {
+        "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
+    }
 }
