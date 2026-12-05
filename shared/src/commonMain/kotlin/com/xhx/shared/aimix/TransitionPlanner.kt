@@ -41,7 +41,7 @@ private val LIVE_TEXT = Regex(
         "|^\\s*live\\s*(?::|\\s(?:at|from|in|on)\\b)",
     RegexOption.IGNORE_CASE,
 )
-private val SPOKEN_TEXT = Regex("\\b(podcast|episode|audiobook|concert)\\b")
+private val SPOKEN_TEXT = Regex("\\b(podcast|episode|audiobook|concert)\\b", RegexOption.IGNORE_CASE)
 
 /** True when the title looks like a live recording or an episode/podcast. */
 fun isSpokenOrLive(title: String): Boolean =

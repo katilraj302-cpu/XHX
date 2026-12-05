@@ -7,5 +7,6 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies { }
+        jvmTest.dependencies { implementation(kotlin("test")) }
     }
 }
