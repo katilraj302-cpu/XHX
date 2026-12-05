@@ -7,6 +7,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+schemes:
+  XHX:
+    build:
+      targets:
+        XHX: all
+    run:
+      config: Release
+    archive:
+      config: Release
 targets:
   XHX:
     type: application

@@ -42,9 +42,9 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project XHX.xcodeproj \
-            -target XHX \
+            -scheme XHX \
             -configuration Release \
-            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
