@@ -10,6 +10,6 @@ struct ContentView: View {
             .environmentObject(player)
             .environmentObject(library)
             .preferredColorScheme(.dark)
-            .task { library.loadHomeIfNeeded() }
+            .onAppear { library.loadHomeIfNeeded() }
     }
 }

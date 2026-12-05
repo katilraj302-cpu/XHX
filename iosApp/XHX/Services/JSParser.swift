@@ -29,7 +29,7 @@ enum JSParser {
         guard let (name, body) = findSignatureFunction(js) else { return { $0 } }
         let ops = parseOps(body, js: js)
         guard !ops.isEmpty else { return { $0 } }
-        return { sig in applyOps(ops, to: Array(sig)).map(String.init).joined() }
+        return { sig in applyOps(ops, to: Array(sig)).map { String($0) }.joined() }
     }
 
     private static func findSignatureFunction(_ js: String) -> (String, String)? {
