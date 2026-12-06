@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
     var onOpenSearch: () -> Void = {}
+    var onSearch: (String) -> Void = { _ in }
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -37,11 +38,14 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(chips, id: \.self) { c in
-                            Text(L.t(c))
-                                .font(.system(size: 14, weight: .semibold))
-                                .padding(.horizontal, 16).padding(.vertical, 8)
-                                .background(AppTheme.surfaceVariant, in: Capsule())
-                                .foregroundStyle(AppTheme.onBackground)
+                            Button { onSearch(L.t(c)) } label: {
+                                Text(L.t(c))
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .padding(.horizontal, 16).padding(.vertical, 8)
+                                    .background(AppTheme.surfaceVariant, in: Capsule())
+                                    .foregroundStyle(AppTheme.onBackground)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

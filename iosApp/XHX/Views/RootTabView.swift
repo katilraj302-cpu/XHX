@@ -4,6 +4,7 @@ struct RootTabView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var history: HistoryStore
     @EnvironmentObject var downloads: DownloadManager
+    @EnvironmentObject var library: LibraryStore
     @State private var tab: Int = 0
     @State private var showNowPlaying = false
 
@@ -13,7 +14,8 @@ struct RootTabView: View {
 
             Group {
                 switch tab {
-                case 0: HomeView(onOpenSearch: { tab = 4 })
+                case 0: HomeView(onOpenSearch: { tab = 4 },
+                                 onSearch: { q in library.search(q); tab = 4 })
                 case 1: PlaylistsView()
                 case 2: PodcastsView()
                 case 3: LibraryView()
