@@ -206,6 +206,32 @@ final class InnerTube {
         return Self.parsePanelTracks(json)
     }
 
+    // MARK: Search scopes
+
+    /// A YouTube Music search filter (Songs / Albums / Playlists).
+    enum Scope: String, CaseIterable {
+        case songs, albums, playlists
+
+        static func params(for scope: Scope) -> String {
+            switch scope {
+            case .songs:     return "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+            case .albums:    return "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
+            case .playlists: return "EgWKAQIoAWoKEAkQChAFEAMQBA%3D%3D"
+            }
+        }
+    }
+
+    /// A scoped YouTube Music search returning songs and/or playlists.
+    func searchScoped(_ query: String, scope: Scope) async throws -> (tracks: [YTTrack], playlists: [YTPlaylist]) {
+        let body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "query": query,
+            "params": Self.Scope.params(for: scope),
+        ]
+        let json = try await post("search", body: body, nameId: 67, version: "1.20240701.01.00")
+        return (Self.parseTracks(json, limit: 40), Self.parsePlaylists(json))
+    }
+
     /// Resolves a videoId to a playable audio URL.
     func resolveAudio(videoId: String) async throws -> PlayableAudio {
         var lastError: Error = StreamError.noFormats

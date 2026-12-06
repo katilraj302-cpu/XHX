@@ -10,6 +10,8 @@ final class LibraryStore: ObservableObject {
     @Published var homeShelves: [HomeShelf] = []
     @Published var playlists: [YTPlaylist] = []
     @Published var searchResults: [YTTrack] = []
+    @Published var searchPlaylists: [YTPlaylist] = []
+    @Published var searchScope: InnerTube.Scope = .songs
     @Published var loading = false
     @Published var errorText: String?
     @Published var recentSearches: [String] =
@@ -61,6 +63,33 @@ final class LibraryStore: ObservableObject {
             let merged = await SourceRegistry.shared.searchAll(query, limitPerSource: 20)
             searchResults = merged
             errorText = merged.isEmpty ? L.t("no_results") : nil
+            loading = false
+        }
+    }
+
+    /// Scoped search: Songs (all sources) or Albums / Playlists (YouTube Music).
+    func search(_ q: String, scope: InnerTube.Scope) {
+        let query = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        searchScope = scope
+        guard query.count >= 2 else { searchResults = []; searchPlaylists = []; return }
+        rememberSearch(query)
+        loading = true
+        Task {
+            if scope == .songs {
+                searchPlaylists = []
+                let merged = await SourceRegistry.shared.searchAll(query, limitPerSource: 20)
+                searchResults = merged
+                errorText = merged.isEmpty ? L.t("no_results") : nil
+            } else {
+                searchResults = []
+                if let r = try? await InnerTube.shared.searchScoped(query, scope: scope) {
+                    searchPlaylists = r.playlists
+                    errorText = r.playlists.isEmpty ? L.t("no_results") : nil
+                } else {
+                    searchPlaylists = []
+                    errorText = L.t("no_internet_connection")
+                }
+            }
             loading = false
         }
     }
