@@ -49,6 +49,30 @@ final class HistoryStore: ObservableObject {
 
     func isFavorite(_ t: YTTrack) -> Bool { favorites.contains { $0.id == t.id } }
 
+    // MARK: Derived feeds (Dial's Library rows)
+
+    /// Every track we know about (liked + recently played), de-duplicated.
+    var allKnownTracks: [YTTrack] {
+        var seen = Set<String>()
+        var out: [YTTrack] = []
+        for t in favorites + recent where seen.insert(t.id).inserted { out.append(t) }
+        return out
+    }
+
+    /// Tracks sorted by how often they were played (only played ones).
+    var mostPlayed: [YTTrack] {
+        allKnownTracks
+            .filter { (playCounts[$0.id] ?? 0) > 0 }
+            .sorted { (playCounts[$0.id] ?? 0) > (playCounts[$1.id] ?? 0) }
+    }
+
+    /// Liked songs you have not played in the last 30 days.
+    var forgottenFavorites: [YTTrack] {
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 3600)
+        let recentIDs = Set(events.filter { $0.date > cutoff }.map(\.id))
+        return favorites.filter { !recentIDs.contains($0.id) }
+    }
+
     func toggleFavorite(_ t: YTTrack) {
         if let i = favorites.firstIndex(where: { $0.id == t.id }) {
             favorites.remove(at: i)

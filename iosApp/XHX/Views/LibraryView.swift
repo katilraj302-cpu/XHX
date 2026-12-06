@@ -13,7 +13,9 @@ struct LibraryView: View {
         Item(id: "songs", icon: "music.note"),
         Item(id: "downloaded", icon: "arrow.down.circle.fill"),
         Item(id: "auto_liked", icon: "heart.fill"),
-        Item(id: "history", icon: "clock.arrow.circlepath"),
+        Item(id: "library_most_played", icon: "chart.line.uptrend.xyaxis"),
+        Item(id: "shelf_forgotten_favorites", icon: "clock.arrow.circlepath"),
+        Item(id: "history", icon: "clock.fill"),
         Item(id: "your_replay", icon: "chart.bar.fill"),
     ]
 
@@ -55,6 +57,8 @@ struct LibraryView: View {
         case "downloaded": return downloads.downloaded.isEmpty ? "" : "\(downloads.downloaded.count)"
         case "auto_liked": return history.favorites.isEmpty ? "" : "\(history.favorites.count)"
         case "history": return history.recent.isEmpty ? "" : "\(history.recent.count)"
+        case "library_most_played": return history.mostPlayed.isEmpty ? "" : "\(history.mostPlayed.count)"
+        case "shelf_forgotten_favorites": return history.forgottenFavorites.isEmpty ? "" : "\(history.forgottenFavorites.count)"
         case "songs": return library.homeTracks.isEmpty ? "" : "\(library.homeTracks.count)"
         default: return ""
         }
@@ -75,6 +79,12 @@ struct LibraryView: View {
         case "history":
             TrackListView(title: L.t("history"), tracks: history.recent, mode: .history,
                           emptyText: L.t("history_empty"))
+        case "library_most_played":
+            TrackListView(title: L.t("library_most_played"), tracks: history.mostPlayed, mode: .history,
+                          emptyText: L.t("history_empty"))
+        case "shelf_forgotten_favorites":
+            TrackListView(title: L.t("shelf_forgotten_favorites"), tracks: history.forgottenFavorites, mode: .favorites,
+                          emptyText: L.t("auto_empty_liked_subtitle"))
         case "playlists":
             PlaylistsView()
         case "your_replay":
