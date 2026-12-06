@@ -7,6 +7,7 @@ struct ContentView: View {
     @StateObject private var history = HistoryStore.shared
     @StateObject private var downloads = DownloadManager.shared
     @StateObject private var playlists = PlaylistStore.shared
+    @StateObject private var podcasts = PodcastStore.shared
 
     var body: some View {
         RootTabView()
@@ -15,6 +16,7 @@ struct ContentView: View {
             .environmentObject(history)
             .environmentObject(downloads)
             .environmentObject(playlists)
+            .environmentObject(podcasts)
             .preferredColorScheme(.dark)
             .onAppear { library.loadHomeIfNeeded() }
     }

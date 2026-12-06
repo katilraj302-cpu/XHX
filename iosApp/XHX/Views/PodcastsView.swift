@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PodcastsView: View {
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var podcastStore: PodcastStore
     @State private var query = ""
     @State private var shows: [PodcastShow] = []
     @State private var loading = false
@@ -27,18 +28,19 @@ struct PodcastsView: View {
                         .padding(10)
                         .background(AppTheme.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
 
+                        if !podcastStore.shows.isEmpty {
+                            Text(L.t("subscribe")).font(AppTheme.display(18, weight: .bold))
+                            ForEach(podcastStore.shows) { s in
+                                Button { selected = s.show } label: {
+                                    showRow(s.show)
+                                }.buttonStyle(.plain)
+                            }
+                            Text(L.t("search")).font(AppTheme.display(18, weight: .bold)).padding(.top, 4)
+                        }
+
                         ForEach(shows) { show in
                             Button { selected = show } label: {
-                                HStack(spacing: 14) {
-                                    ArtworkTile(title: show.name, url: show.artwork).frame(width: 56, height: 56)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(show.name).font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(AppTheme.onBackground).lineLimit(2)
-                                        Text(show.artist).font(.system(size: 12))
-                                            .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
-                                    }
-                                    Spacer()
-                                }
+                                showRow(show)
                             }
                             .buttonStyle(.plain)
                         }
@@ -57,6 +59,19 @@ struct PodcastsView: View {
         }
     }
 
+    private func showRow(_ show: PodcastShow) -> some View {
+        HStack(spacing: 14) {
+            ArtworkTile(title: show.name, url: show.artwork).frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(show.name).font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(AppTheme.onBackground).lineLimit(2)
+                Text(show.artist).font(.system(size: 12))
+                    .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+            }
+            Spacer()
+        }
+    }
+
     private func runSearch() async {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard q.count >= 2 else { return }
@@ -69,6 +84,7 @@ struct PodcastsView: View {
 struct EpisodeListView: View {
     let show: PodcastShow
     @EnvironmentObject var player: PlayerModel
+    @EnvironmentObject var podcastStore: PodcastStore
     @State private var episodes: [PodcastEpisode] = []
     @State private var loading = true
 
@@ -109,6 +125,16 @@ struct EpisodeListView: View {
         }
         .navigationTitle(show.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button {
+                    podcastStore.toggle(show)
+                } label: {
+                    Text(podcastStore.isSubscribed(show) ? L.t("unsubscribe") : L.t("subscribe"))
+                        .foregroundStyle(AppTheme.accent)
+                }
+            }
+        }
         .task {
             if let feed = show.feed { episodes = await PodcastService.shared.episodes(feed: feed) }
             loading = false
