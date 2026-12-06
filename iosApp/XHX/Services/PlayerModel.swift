@@ -280,6 +280,7 @@ final class PlayerModel: ObservableObject {
             let audio = try await SourceRegistry.shared.resolveAudio(for: track)
             let item = AVPlayerItem(url: audio.url)
             item.audioTimePitchAlgorithm = .spectral
+            PlayerEqualizer.shared.attach(to: item)
             active.replaceCurrentItem(with: item)
             active.volume = 1
             standby.pause()
@@ -323,6 +324,7 @@ final class PlayerModel: ObservableObject {
             let audio = try await SourceRegistry.shared.resolveAudio(for: nextTrack)
             let item = AVPlayerItem(url: audio.url)
             item.audioTimePitchAlgorithm = .spectral
+            PlayerEqualizer.shared.attach(to: item)
             standby.replaceCurrentItem(with: item)
             standby.volume = 0
             standbyReady = true

@@ -13,6 +13,8 @@ struct LibraryView: View {
         Item(id: "songs", icon: "music.note"),
         Item(id: "downloaded", icon: "arrow.down.circle.fill"),
         Item(id: "auto_liked", icon: "heart.fill"),
+        Item(id: "library_recently_added", icon: "plus.circle.fill"),
+        Item(id: "library_recently_played", icon: "play.circle.fill"),
         Item(id: "library_most_played", icon: "chart.line.uptrend.xyaxis"),
         Item(id: "shelf_forgotten_favorites", icon: "clock.arrow.circlepath"),
         Item(id: "history", icon: "clock.fill"),
@@ -57,6 +59,8 @@ struct LibraryView: View {
         case "downloaded": return downloads.downloaded.isEmpty ? "" : "\(downloads.downloaded.count)"
         case "auto_liked": return history.favorites.isEmpty ? "" : "\(history.favorites.count)"
         case "history": return history.recent.isEmpty ? "" : "\(history.recent.count)"
+        case "library_recently_added": return history.favorites.isEmpty ? "" : "\(history.favorites.count)"
+        case "library_recently_played": return history.recent.isEmpty ? "" : "\(history.recent.count)"
         case "library_most_played": return history.mostPlayed.isEmpty ? "" : "\(history.mostPlayed.count)"
         case "shelf_forgotten_favorites": return history.forgottenFavorites.isEmpty ? "" : "\(history.forgottenFavorites.count)"
         case "songs": return library.homeTracks.isEmpty ? "" : "\(library.homeTracks.count)"
@@ -78,6 +82,12 @@ struct LibraryView: View {
                           emptyText: L.t("auto_empty_liked_subtitle"))
         case "history":
             TrackListView(title: L.t("history"), tracks: history.recent, mode: .history,
+                          emptyText: L.t("history_empty"))
+        case "library_recently_added":
+            TrackListView(title: L.t("library_recently_added"), tracks: history.favorites, mode: .favorites,
+                          emptyText: L.t("auto_empty_liked_subtitle"))
+        case "library_recently_played":
+            TrackListView(title: L.t("library_recently_played"), tracks: history.recent, mode: .history,
                           emptyText: L.t("history_empty"))
         case "library_most_played":
             TrackListView(title: L.t("library_most_played"), tracks: history.mostPlayed, mode: .history,

@@ -2,6 +2,9 @@ import SwiftUI
 
 enum TrackListMode { case plain, favorites, downloads, history }
 
+/// Wrapper so a plain artist name can drive an item-based sheet (String isn't Identifiable).
+struct ArtistRef: Identifiable, Hashable { let name: String; var id: String { name } }
+
 /// Reusable track list used by Favorites / Downloads / History / Songs screens.
 struct TrackListView: View {
     let title: String
@@ -13,7 +16,7 @@ struct TrackListView: View {
     @EnvironmentObject var history: HistoryStore
     @EnvironmentObject var downloads: DownloadManager
     @State private var addTarget: YTTrack?
-    @State private var artistTarget: String?
+    @State private var artistTarget: ArtistRef?
 
     var body: some View {
         ZStack {
@@ -66,8 +69,8 @@ struct TrackListView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $addTarget) { t in AddToPlaylistView(track: t) }
-        .sheet(item: $artistTarget) { name in
-            NavigationStack { ArtistView(name: name) }
+        .sheet(item: $artistTarget) { ref in
+            NavigationStack { ArtistView(name: ref.name) }
         }
     }
 
@@ -143,7 +146,7 @@ struct TrackListView: View {
 
             if !t.artist.isEmpty {
                 Button {
-                    artistTarget = t.artist
+                    artistTarget = ArtistRef(name: t.artist)
                 } label: {
                     Label(L.t("artist"), systemImage: "person.fill")
                 }

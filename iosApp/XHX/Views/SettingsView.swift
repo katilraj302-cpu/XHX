@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var exportDoc: JSONDocument?
     @State private var status: String?
     @State private var statusIsError = false
+    @AppStorage("xhx.loudness") private var loudness = false
 
     var body: some View {
         NavigationStack {
@@ -92,10 +93,18 @@ struct SettingsView: View {
 
                 // MARK: Equalizer
                 Section(L.t("equalizer")) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("equalizer_subtitle"))
-                            .font(.caption).foregroundStyle(.secondary)
+                    NavigationLink {
+                        EqualizerView()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("equalizer"))
+                            Text(L.t("equalizer_subtitle"))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
+                    Toggle(L.t("loudness_normalization"), isOn: $loudness)
+                    Text(L.t("loudness_normalization_subtitle"))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
 
                 // MARK: Sources
@@ -116,6 +125,15 @@ struct SettingsView: View {
                 Section(L.t("downloads")) {
                     HStack { Text(L.t("songs")); Spacer(); Text("\(downloads.downloaded.count)") }
                     HStack { Text(L.t("storage_usage")); Spacer(); Text(byteString(downloads.storageBytes)) }
+                    Picker(selection: $downloads.downloadQuality) {
+                        Text(L.t("low")).tag(AudioQuality.low)
+                        Text(L.t("medium")).tag(AudioQuality.medium)
+                        Text(L.t("high")).tag(AudioQuality.high)
+                    } label: {
+                        Text(L.t("download_quality"))
+                    }
+                    Text(L.f("download_quality_subtitle", L.t("high")))
+                        .font(.footnote).foregroundStyle(.secondary)
                     if !downloads.downloaded.isEmpty {
                         Button(role: .destructive) { downloads.removeAll() } label: { Text(L.t("clear_song_cache")) }
                     }

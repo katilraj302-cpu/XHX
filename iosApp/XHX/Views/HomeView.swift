@@ -7,6 +7,7 @@ struct HomeView: View {
     var onSearch: (String) -> Void = { _ in }
     @State private var selectedPlaylist: YTPlaylist?
     @State private var showExplore = false
+    @State private var moodCategory: ExploreCategory?
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -40,7 +41,7 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(chips, id: \.self) { c in
-                            Button { onSearch(L.t(c)) } label: {
+                            Button { openMood(L.t(c)) } label: {
                                 Text(L.t(c))
                                     .font(.system(size: 14, weight: .semibold))
                                     .padding(.horizontal, 16).padding(.vertical, 8)
@@ -111,6 +112,22 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showExplore) {
             ExploreView().environmentObject(player)
+        }
+        .sheet(item: $moodCategory) { c in
+            NavigationStack { ExploreCategoryView(category: c) }.environmentObject(player)
+        }
+    }
+
+    /// Tapping a mood chip opens the matching mood feed; falls back to a search.
+    private func openMood(_ name: String) {
+        let needle = name.lowercased()
+        Task {
+            if let cats = try? await InnerTube.shared.moodGenres(),
+               let match = cats.first(where: { $0.title.lowercased().contains(needle) }) {
+                moodCategory = match
+            } else {
+                onSearch(name)
+            }
         }
     }
 }

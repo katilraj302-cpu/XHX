@@ -9,6 +9,9 @@ final class DownloadManager: ObservableObject {
     @Published private(set) var downloaded: [YTTrack] = []
     @Published private(set) var downloading: Set<String> = []
     @Published var lastError: String?
+    @Published var downloadQuality: AudioQuality {
+        didSet { UserDefaults.standard.set(downloadQuality.rawValue, forKey: "xhx.downloadQuality") }
+    }
 
     /// id -> (stored track, on-disk filename, mime type)
     private var entries: [String: Entry] = [:]
@@ -27,6 +30,7 @@ final class DownloadManager: ObservableObject {
     }
 
     private init() {
+        downloadQuality = AudioQuality(rawValue: UserDefaults.standard.string(forKey: "xhx.downloadQuality") ?? "") ?? .high
         load()
     }
 
@@ -80,6 +84,9 @@ final class DownloadManager: ObservableObject {
         downloading.insert(t.id)
         lastError = nil
         Task { @MainActor in
+            let saved = AudioQuality.current
+            AudioQuality.current = downloadQuality
+            defer { AudioQuality.current = saved }
             do {
                 let audio = try await SourceRegistry.shared.resolveAudio(for: t)
                 if audio.url.isFileURL { finish(t, file: nil, mime: audio.mimeType); return }
