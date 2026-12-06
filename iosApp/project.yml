@@ -35,6 +35,7 @@ targets:
         CFBundleVersion: "1"
         UILaunchScreen: {}
         CFBundleLocalizations: [en, hi]
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import Combine
+import MediaPlayer
 
 /// Playback + AI Mix engine.
 ///
@@ -59,6 +60,7 @@ final class PlayerModel: ObservableObject {
         deckA.volume = 1
         deckB.volume = 0
         startTicker()
+        setupRemoteCommands()
     }
 
     // MARK: Session
@@ -67,6 +69,53 @@ final class PlayerModel: ObservableObject {
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [])
         try? s.setActive(true)
+    }
+
+    // MARK: Remote controls (lock screen / Control Center)
+
+    private func setupRemoteCommands() {
+        let c = MPRemoteCommandCenter.shared()
+        c.playCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            if !self.isPlaying { self.togglePlay() }
+            return .success
+        }
+        c.pauseCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            if self.isPlaying { self.togglePlay() }
+            return .success
+        }
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            self.togglePlay()
+            return .success
+        }
+        c.nextTrackCommand.addTarget { [weak self] _ in
+            self?.next(); return .success
+        }
+        c.previousTrackCommand.addTarget { [weak self] _ in
+            self?.previous(); return .success
+        }
+        c.changePlaybackPositionCommand.addTarget { [weak self] e in
+            guard let self,
+                  let ev = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self.seek(to: ev.positionTime)
+            return .success
+        }
+    }
+
+    /// Publish now-playing metadata to the lock screen / Control Center.
+    private func updateNowPlayingInfo() {
+        var info: [String: Any] = [
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: progress,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0,
+        ]
+        if let t = current {
+            info[MPMediaItemPropertyTitle] = t.title
+            info[MPMediaItemPropertyArtist] = t.artist
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     // MARK: Public controls
@@ -107,6 +156,7 @@ final class PlayerModel: ObservableObject {
             active.rate = playbackRate
             isPlaying = true
         }
+        updateNowPlayingInfo()
     }
 
     /// Playback speed (0.5x – 2x), applied live while playing.
@@ -305,6 +355,7 @@ final class PlayerModel: ObservableObject {
             let d = item.duration.seconds
             if d.isFinite && d > 0 { duration = d }
         }
+        updateNowPlayingInfo()
         guard aiMixEnabled, !mixScheduled, standbyReady, let next = standbyTrack else { return }
         guard duration > 0, t.isFinite else { return }
 
