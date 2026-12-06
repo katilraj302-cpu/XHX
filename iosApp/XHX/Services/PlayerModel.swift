@@ -18,6 +18,8 @@ final class PlayerModel: ObservableObject {
     @Published var progress: Double = 0
     @Published var duration: Double = 0
     @Published var aiMixEnabled = true
+    /// AI Mix (beta): length of the hook segment played per track (seconds).
+    @Published var aiMixClipSeconds: Double = 50
     @Published var status: String = ""
     @Published var mixActive = false
     @Published var mixSecondsLeft: Double = 0
@@ -54,6 +56,12 @@ final class PlayerModel: ObservableObject {
     private var ticker: Timer?
     private var fadeTimer: Timer?
     private var analyzing: Set<String> = []
+    /// Analyses keyed by track id, so a preloaded next track already knows its hook.
+    private var analysisCache: [String: TrackAnalysisLite] = [:]
+    /// Absolute time (in the current track) at which AI Mix should hand over.
+    private var mixBoundary: Double?
+    /// Start of the current hook segment, if AI Mix is playing one.
+    private var highlightStart: Double?
     /// Track ids played or suggested during this app session (for "Don't repeat songs").
     private var sessionPlayed: Set<String> = []
 
@@ -298,6 +306,8 @@ final class PlayerModel: ObservableObject {
         standbyReady = false
         standbyTrack = nil
         outgoingAnalysis = nil
+        mixBoundary = nil
+        highlightStart = nil
         current = track
 
         do {
@@ -311,8 +321,17 @@ final class PlayerModel: ObservableObject {
             standby.volume = 0
             standby.replaceCurrentItem(with: nil)
 
+            let known = analysisCache[track.id]
             duration = track.duration > 0 ? track.duration : audio.approxDuration
             progress = 0
+            // Hook already known (preloaded) → start straight at the good part.
+            if aiMixEnabled, let k = known, k.highlightLength >= 10 {
+                active.seek(to: CMTime(seconds: k.highlightStart, preferredTimescale: 600))
+                outgoingAnalysis = k
+                highlightStart = k.highlightStart
+                mixBoundary = k.highlightStart + k.highlightLength
+                duration = max(10, k.highlightLength)
+            }
             if autoPlay {
                 active.play()
                 active.rate = playbackRate
@@ -324,20 +343,42 @@ final class PlayerModel: ObservableObject {
             if autoPlay { HistoryStore.shared.recordPlay(track) }
             sessionPlayed.insert(track.id)
 
-            // Kick off analysis of the current head (best effort) and preload next.
+            // Analyse (full track when AI Mix is on, so the hook can be found).
+            let needFull = aiMixEnabled
+            let fallbackDuration = duration
+            let clipLen = aiMixClipSeconds
             Task.detached { [weak self] in
                 guard let self else { return }
-                if let a = await AudioAnalysis.analyze(url: audio.url, seconds: 30) {
-                    await MainActor.run { self.outgoingAnalysis = a }
-                } else {
-                    await MainActor.run { self.outgoingAnalysis = AudioAnalysis.fromMetadata(duration: self.duration) }
-                }
+                let analysed = await AudioAnalysis.analyze(url: audio.url,
+                                                           seconds: needFull ? 0 : 30,
+                                                           clipSeconds: clipLen)
+                let result = analysed ?? AudioAnalysis.fromMetadata(duration: fallbackDuration)
+                await MainActor.run { self.applyAnalysis(result, for: track) }
             }
             await preloadNext()
         } catch {
             isBuffering = false
             status = "\(L.t("error_message_fallback")) \(error.localizedDescription)"
         }
+    }
+
+    /// Store a track's analysis; for the *current* track, jump to its hook when
+    /// AI Mix (beta) is on and the hook wasn't known at load time.
+    private func applyAnalysis(_ a: TrackAnalysisLite, for track: YTTrack) {
+        analysisCache[track.id] = a
+        guard current?.id == track.id else { return }
+        if (outgoingAnalysis?.highlightLength ?? 0) < 10 { outgoingAnalysis = a }
+        guard aiMixEnabled, a.highlightLength >= 10, mixBoundary == nil else { return }
+
+        let t = active.currentTime().seconds
+        // Still before the hook → jump straight to the good part.
+        if !t.isFinite || t < a.highlightStart {
+            active.seek(to: CMTime(seconds: a.highlightStart, preferredTimescale: 600))
+        }
+        highlightStart = a.highlightStart
+        mixBoundary = a.highlightStart + a.highlightLength
+        duration = max(10, a.highlightLength)
+        progress = 0
     }
 
     private func preloadNext() async {
@@ -354,11 +395,12 @@ final class PlayerModel: ObservableObject {
             standby.volume = 0
             standbyReady = true
             let meta = nextTrack.duration > 0 ? nextTrack.duration : audio.approxDuration
-            if let a = await AudioAnalysis.analyze(url: audio.url, seconds: 30) {
-                incomingAnalysis = a
-            } else {
-                incomingAnalysis = AudioAnalysis.fromMetadata(duration: meta)
-            }
+            let analysed = await AudioAnalysis.analyze(url: audio.url,
+                                                       seconds: aiMixEnabled ? 0 : 30,
+                                                       clipSeconds: aiMixClipSeconds)
+            let result = analysed ?? AudioAnalysis.fromMetadata(duration: meta)
+            analysisCache[nextTrack.id] = result
+            incomingAnalysis = result
         } catch {
             standbyReady = false
         }
@@ -377,16 +419,21 @@ final class PlayerModel: ObservableObject {
         updateSleepTimer()
         guard let item = active.currentItem else { return }
         let t = active.currentTime().seconds
-        if t.isFinite { progress = t }
+        let hs = highlightStart ?? 0
+        if t.isFinite { progress = max(0, t - hs) }
         if duration <= 0 {
             let d = item.duration.seconds
             if d.isFinite && d > 0 { duration = d }
         }
         updateNowPlayingInfo()
 
-        // End of the track → advance or repeat. When AI Mix already scheduled a
-        // crossfade the fade itself advances, so we skip here.
-        if !advancing, !mixActive, !fadeStarted, duration > 1, t.isFinite, t >= duration - 0.35 {
+        // AI Mix (beta) hands over at the end of the hook clip; otherwise at the
+        // natural end of the track.
+        let effEnd = mixBoundary ?? duration
+
+        // End of the (effective) track → advance or repeat. When AI Mix already
+        // scheduled a crossfade the fade itself advances, so we skip here.
+        if !advancing, !mixActive, !fadeStarted, effEnd > 1, t.isFinite, t >= effEnd - 0.35 {
             if !(aiMixEnabled && mixScheduled) {
                 handleTrackEnd()
                 return
@@ -394,11 +441,11 @@ final class PlayerModel: ObservableObject {
         }
 
         guard aiMixEnabled, !mixScheduled, standbyReady, let next = standbyTrack else { return }
-        guard duration > 0, t.isFinite else { return }
+        guard effEnd > 0, t.isFinite else { return }
 
         let out = outgoingAnalysis ?? AudioAnalysis.fromMetadata(duration: duration)
         let inc = incomingAnalysis ?? AudioAnalysis.fromMetadata(duration: next.duration)
-        let boundary = planBoundary(out: out, duration: duration)
+        let boundary = mixBoundary ?? planBoundary(out: out, duration: duration)
         guard boundary > 5 else { return }
 
         let decision = MixBridge.plan(out: out, incoming: inc, boundary: boundary,
@@ -424,7 +471,8 @@ final class PlayerModel: ObservableObject {
     }
 
     private func scheduleFade(lead: Double, fade: Double, rate: Double, cue: Double, bassSwap: Bool) {
-        let startAt = max(0, (duration) - lead)
+        let handover = mixBoundary ?? duration
+        let startAt = max(0, handover - lead)
         plannedFade = fade
         fadeStartTime = nil
 
@@ -448,7 +496,9 @@ final class PlayerModel: ObservableObject {
         mixActive = true
         mixSecondsLeft = fade
         fadeStarted = true
-        let start = cue > 0 ? cue : 0
+        // AI Mix (beta): start the incoming track at its own hook too.
+        let inHook = incomingAnalysis?.highlightStart ?? 0
+        let start = inHook > 0 ? inHook : max(0, cue)
         standby.seek(to: CMTime(seconds: start, preferredTimescale: 600)) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -534,7 +584,15 @@ final class PlayerModel: ObservableObject {
             current = queue[index]
         }
         outgoingAnalysis = incomingAnalysis
-        duration = current?.duration ?? 0
+        if let inc = incomingAnalysis, inc.highlightLength >= 10 {
+            highlightStart = inc.highlightStart
+            mixBoundary = inc.highlightStart + inc.highlightLength
+            duration = max(10, inc.highlightLength)
+        } else {
+            highlightStart = nil
+            mixBoundary = nil
+            duration = current?.duration ?? 0
+        }
         progress = 0
         standbyReady = false
         Task { await preloadNext() }

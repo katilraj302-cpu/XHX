@@ -14,20 +14,26 @@ struct TrackAnalysisLite {
     var outroStart: Double = 0
     var cueCandidates: [Double] = []
     var energyMean: Double = 0
+    /// Start of the best ("hook"/chorus) segment — AI Mix (beta) plays from here.
+    var highlightStart: Double = 0
+    /// Length of that highlight window in seconds (≤ the requested clip length).
+    var highlightLength: Double = 0
 
     var hasGrid: Bool { bpm > 0 && beatConfidence >= 0.2 }
 }
 
 enum AudioAnalysis {
 
-    /// Analyse the first `seconds` of a local audio file (downloads when a URL is given).
-    static func analyze(url: URL, seconds: Double = 30) async -> TrackAnalysisLite? {
+    /// Analyse a local audio file (downloads when a URL is given) and find its
+    /// hook. `seconds <= 0` analyses the whole track (needed for the highlight);
+    /// otherwise it caps at `seconds`.
+    static func analyze(url: URL, seconds: Double = 240, clipSeconds: Double = 50) async -> TrackAnalysisLite? {
         let local = await AudioCache.localFile(for: url)
         guard let fileURL = local else { return nil }
-        return analyzeLocal(fileURL, seconds: seconds)
+        return analyzeLocal(fileURL, seconds: seconds, clipSeconds: clipSeconds)
     }
 
-    static func analyzeLocal(_ fileURL: URL, seconds: Double = 30) -> TrackAnalysisLite? {
+    static func analyzeLocal(_ fileURL: URL, seconds: Double = 240, clipSeconds: Double = 50) -> TrackAnalysisLite? {
         let asset = AVURLAsset(url: fileURL)
         guard let track = asset.tracks(withMediaType: .audio).first else { return nil }
         guard let reader = try? AVAssetReader(asset: asset) else { return nil }
@@ -43,13 +49,14 @@ enum AudioAnalysis {
         reader.add(output)
         guard reader.startReading() else { return nil }
 
-        let maxBuffers = 400
-        var samples: [Float] = []
+        let maxBuffers = 40000
+        var mono: [Float] = []
         var frames = 0
         var sampleRate = Int(AVAudioSession.sharedInstance().sampleRate)
         if sampleRate <= 0 { sampleRate = 44100 }
         let channels = 2
-        let targetFrames = Int(seconds * Double(sampleRate)) * channels
+        // A non-positive cap means "the whole file" (bounded by the reader end).
+        let targetFrames = seconds <= 0 ? Int.max : Int(seconds * Double(sampleRate))
 
         var buffers = 0
         while let sb = output.copyNextSampleBuffer(), buffers < maxBuffers {
@@ -62,32 +69,28 @@ enum AudioAnalysis {
                                               totalLengthOut: &length, dataPointerOut: &dataPtr) == noErr,
                   let ptr = dataPtr else { continue }
             let floatCount = length / MemoryLayout<Float>.size
+            // Down-mix to mono while reading (halves peak memory vs. storing stereo).
             ptr.withMemoryRebound(to: Float.self, capacity: floatCount) { fp in
+                let usable = floatCount - (floatCount % channels)
                 var i = 0
-                while i < floatCount && frames < targetFrames {
-                    samples.append(fp[i]); i += 1; frames += 1
+                while i < usable && frames < targetFrames {
+                    var s: Float = 0
+                    for ch in 0..<channels { s += fp[i + ch] }
+                    mono.append(s / Float(channels))
+                    frames += 1
+                    i += channels
                 }
             }
             if frames >= targetFrames { break }
         }
         reader.cancelReading()
-        guard !samples.isEmpty else { return nil }
+        guard !mono.isEmpty else { return nil }
 
-        // mono downmix
-        var mono = samples
-        if channels > 1 {
-            let n = samples.count / channels
-            mono = (0..<n).map { c in
-                var s: Float = 0
-                for ch in 0..<channels { s += samples[c * channels + ch] }
-                return s / Float(channels)
-            }
-        }
-        return analyzePCM(mono, sampleRate: sampleRate)
+        return analyzePCM(mono, sampleRate: sampleRate, clipSeconds: clipSeconds)
     }
 
     /// Energy + onset + tempo (autocorrelation) — mirrors the Kotlin PcmAnalyzer.
-    static func analyzePCM(_ x: [Float], sampleRate: Int) -> TrackAnalysisLite? {
+    static func analyzePCM(_ x: [Float], sampleRate: Int, clipSeconds: Double = 50) -> TrackAnalysisLite? {
         guard x.count > sampleRate / 2, sampleRate > 0 else { return nil }
         var a = TrackAnalysisLite()
         a.duration = Double(x.count) / Double(sampleRate)
@@ -161,6 +164,29 @@ enum AudioAnalysis {
                 }
             }
             a.cueCandidates = Array(a.cueCandidates.prefix(24))
+        }
+
+        // AI Mix (beta) highlight: the ~`clipSeconds` window with the highest
+        // sustained energy — a cheap, robust proxy for the song's hook/chorus.
+        let winSec = Double(hop) / Double(sampleRate)
+        if winSec > 0 {
+            let clipWins = max(1, Int(clipSeconds / winSec))
+            if energy.count > clipWins + 4 {
+                var prefix = [Double](repeating: 0, count: energy.count + 1)
+                for k in 0..<energy.count { prefix[k + 1] = prefix[k] + energy[k] }
+                let startWin = max(0, Int(a.audibleStart / winSec))
+                let endWin = min(energy.count - clipWins, Int(a.contentEnd / winSec))
+                if endWin > startWin {
+                    var bestIdx = startWin
+                    var bestSum = -1.0
+                    for s in startWin...endWin {
+                        let sum = prefix[s + clipWins] - prefix[s]
+                        if sum > bestSum { bestSum = sum; bestIdx = s }
+                    }
+                    a.highlightStart = Double(bestIdx) * winSec
+                    a.highlightLength = min(clipSeconds, max(0, a.contentEnd - a.highlightStart))
+                }
+            }
         }
         return a
     }
