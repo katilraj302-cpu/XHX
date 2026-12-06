@@ -120,6 +120,12 @@ struct SettingsView: View {
                     if !downloads.downloaded.isEmpty {
                         Button(role: .destructive) { downloads.removeAll() } label: { Text(L.t("clear_song_cache")) }
                     }
+                    Button { URLCache.shared.removeAllCachedResponses() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("clear_image_cache"))
+                            Text(L.t("clear_image_cache_subtitle")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 // MARK: Data (import / export)
