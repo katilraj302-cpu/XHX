@@ -94,6 +94,28 @@ struct TrackListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                player.playNext(t)
+            } label: { Label(L.t("play_next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+
+            Button {
+                player.addToQueue(t)
+            } label: { Label(L.t("add_to_queue"), systemImage: "text.append") }
+
+            Button {
+                history.toggleFavorite(t)
+            } label: {
+                Label(L.t("like"), systemImage: history.isFavorite(t) ? "heart.slash" : "heart")
+            }
+
+            Button {
+                if downloads.isDownloaded(t) { downloads.remove(t) } else { downloads.download(t) }
+            } label: {
+                Label(downloads.isDownloaded(t) ? L.t("remove") : L.t("download"),
+                      systemImage: downloads.isDownloaded(t) ? "trash" : "arrow.down.circle")
+            }
+        }
     }
 
     @ViewBuilder

@@ -26,6 +26,7 @@ final class PlayerModel: ObservableObject {
     @Published var crossfadeSeconds: Double = 12
     @Published var shuffleEnabled = false
     @Published var repeatAll = true
+    @Published var playbackRate: Float = 1.0
 
     // Sleep timer
     @Published var sleepTimerEndsAt: Date?
@@ -88,8 +89,15 @@ final class PlayerModel: ObservableObject {
             isPlaying = false
         } else {
             active.play()
+            active.rate = playbackRate
             isPlaying = true
         }
+    }
+
+    /// Playback speed (0.5x – 2x), applied live while playing.
+    func setRate(_ r: Float) {
+        playbackRate = r
+        if isPlaying { active.rate = r }
     }
 
     func next() {
@@ -112,16 +120,41 @@ final class PlayerModel: ObservableObject {
 
     /// The queue after the current item (for the "Up next" sheet).
     var upNext: [YTTrack] {
-        guard queue.count > 1, index < queue.count else { return [] }
-        let after = Array(queue[(index + 1)...])
-        let wrapped = Array(queue[..<index])
-        return after + wrapped
+        guard queue.count > 1, index < queue.count - 1 else { return [] }
+        return Array(queue[(index + 1)...])
     }
 
     /// Play a specific item from "Up next".
     func playUpNext(_ track: YTTrack) {
         if let i = queue.firstIndex(of: track) { index = i }
         Task { await load(track, autoPlay: true) }
+    }
+
+    /// Remove an item from the queue (never the currently playing one).
+    func removeFromQueue(_ track: YTTrack) {
+        guard let i = queue.firstIndex(of: track), i != index else { return }
+        queue.remove(at: i)
+        if i < index { index = max(0, index - 1) }
+    }
+
+    /// Insert a track to play immediately after the current one.
+    func playNext(_ track: YTTrack) {
+        guard !queue.isEmpty else { queue = [track]; index = 0; return }
+        let at = min(queue.count, index + 1)
+        queue.insert(track, at: at)
+    }
+
+    /// Append a track to the end of the queue.
+    func addToQueue(_ track: YTTrack) {
+        queue.append(track)
+    }
+
+    /// Move a track within the Up next list (drag to reorder).
+    func moveUpNext(from offsets: IndexSet, to destination: Int) {
+        guard index < queue.count else { return }
+        var after = Array(queue[(index + 1)...])
+        after.move(fromOffsets: offsets, toOffset: destination)
+        queue = Array(queue[...index]) + after
     }
 
     func seek(to seconds: Double) {
@@ -186,6 +219,7 @@ final class PlayerModel: ObservableObject {
             progress = 0
             if autoPlay {
                 active.play()
+                active.rate = playbackRate
                 isPlaying = true
             }
             isBuffering = false

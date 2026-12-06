@@ -62,6 +62,18 @@ struct SettingsView: View {
                 Section(L.t("playback")) {
                     Toggle(L.t("shuffle"), isOn: $player.shuffleEnabled)
                     Toggle(L.t("repeat_all"), isOn: $player.repeatAll)
+                    Picker(selection: Binding(
+                        get: { player.playbackRate },
+                        set: { player.setRate($0) }
+                    )) {
+                        Text("0.5×").tag(Float(0.5))
+                        Text("1×").tag(Float(1.0))
+                        Text("1.25×").tag(Float(1.25))
+                        Text("1.5×").tag(Float(1.5))
+                        Text("2×").tag(Float(2.0))
+                    } label: {
+                        Image(systemName: "gauge.with.dots.needle.67percent")
+                    }
                 }
 
                 // MARK: Equalizer
