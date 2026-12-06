@@ -27,6 +27,7 @@ final class PlayerModel: ObservableObject {
     @Published var shuffleEnabled = false
     @Published var repeatAll = true
     @Published var playbackRate: Float = 1.0
+    @Published var audioQuality: AudioQuality = AudioQuality.current
 
     // Sleep timer
     @Published var sleepTimerEndsAt: Date?
@@ -112,6 +113,12 @@ final class PlayerModel: ObservableObject {
     func setRate(_ r: Float) {
         playbackRate = r
         if isPlaying { active.rate = r }
+    }
+
+    /// Streaming quality — stored so the format picker prefers it.
+    func setAudioQuality(_ q: AudioQuality) {
+        audioQuality = q
+        AudioQuality.current = q
     }
 
     func next() {

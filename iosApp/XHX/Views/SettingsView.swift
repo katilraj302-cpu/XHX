@@ -76,6 +76,20 @@ struct SettingsView: View {
                     }
                 }
 
+                // MARK: Audio quality
+                Section(L.t("audio_quality")) {
+                    Picker(selection: Binding(
+                        get: { player.audioQuality },
+                        set: { player.setAudioQuality($0) }
+                    )) {
+                        Text(L.t("low")).tag(AudioQuality.low)
+                        Text(L.t("medium")).tag(AudioQuality.medium)
+                        Text(L.t("high")).tag(AudioQuality.high)
+                    } label: {
+                        Text(L.t("audio_quality"))
+                    }
+                }
+
                 // MARK: Equalizer
                 Section(L.t("playback")) {
                     VStack(alignment: .leading, spacing: 2) {

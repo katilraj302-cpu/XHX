@@ -20,6 +20,27 @@ enum SourceID {
     static let podcast = "podcast"
 }
 
+/// Preferred streaming bitrate, chosen in Settings (Dial's "Audio quality").
+enum AudioQuality: String, CaseIterable {
+    case low, medium, high
+
+    var targetBitrate: Int {
+        switch self {
+        case .low:    return 64_000
+        case .medium: return 128_000
+        case .high:   return 256_000
+        }
+    }
+
+    /// Display key for the localized label.
+    var labelKey: String { rawValue }
+
+    static var current: AudioQuality {
+        get { AudioQuality(rawValue: UserDefaults.standard.string(forKey: "xhx.audioQuality") ?? "") ?? .high }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "xhx.audioQuality") }
+    }
+}
+
 // MARK: - Namespaced ids
 
 extension YTTrack {

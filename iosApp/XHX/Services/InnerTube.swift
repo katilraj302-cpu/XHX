@@ -290,7 +290,9 @@ final class InnerTube {
     }
 
     private func pickBest(_ formats: [[String: Any]], userAgent: String) async throws -> PlayableAudio? {
-        // Prefer m4a/AAC (native on iOS), highest bitrate, with a direct url.
+        // Prefer m4a/AAC (native on iOS), then the bitrate closest to the
+        // user's chosen quality, with a direct url.
+        let target = AudioQuality.current.targetBitrate
         let sorted = formats.sorted { a, b in
             let am = (a["mimeType"] as? String) ?? ""
             let bm = (b["mimeType"] as? String) ?? ""
@@ -299,10 +301,10 @@ final class InnerTube {
             if amp4 != bmp4 { return amp4 > bmp4 }
             let ab = (a["bitrate"] as? Int) ?? 0
             let bb = (b["bitrate"] as? Int) ?? 0
-            if ab != bb { return ab > bb }
-            let ac = (a["averageBitrate"] as? Int) ?? 0
-            let bc = (b["averageBitrate"] as? Int) ?? 0
-            return ac > bc
+            let ad = abs(ab - target)
+            let bd = abs(bb - target)
+            if ad != bd { return ad < bd }
+            return ab > bb
         }
         for f in sorted {
             if let urlStr = f["url"] as? String, let url = URL(string: urlStr) {
