@@ -53,55 +53,91 @@ struct SearchView: View {
                 }
             }
 
-            ScrollView {
-                LazyVStack(spacing: 4) {
-                    ForEach(results) { t in
-                        Button {
-                            player.playTrack(t, in: results)
-                        } label: {
-                            HStack(spacing: 12) {
-                                ArtworkTile(title: t.title, url: t.thumbnail)
-                                    .frame(width: 48, height: 48)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(t.title).font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(AppTheme.onBackground).lineLimit(1)
-                                    HStack(spacing: 6) {
-                                        Text(t.artist).font(.system(size: 12))
-                                            .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
-                                        if t.sourceID != SourceID.youtube {
-                                            Text(SourceRegistry.shared.source(t.sourceID)?.displayName ?? t.sourceID)
-                                                .font(.system(size: 9, weight: .bold))
-                                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                                .background(AppTheme.surfaceVariant, in: Capsule())
-                                                .foregroundStyle(AppTheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
-                                Spacer()
-                                if t.duration > 0 {
-                                    Text(time(t.duration)).font(.system(size: 12))
+            if trimmedQuery.isEmpty && !library.recentSearches.isEmpty {
+                HStack {
+                    Text(L.t("recent_searches")).font(AppTheme.display(16, weight: .bold))
+                        .foregroundStyle(AppTheme.onBackground)
+                    Spacer()
+                    Button(L.t("clear_search")) { library.clearRecentSearches() }
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(AppTheme.accent)
+                }
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(library.recentSearches, id: \.self) { q in
+                            Button { query = q; library.search(q) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "clock.arrow.circlepath")
                                         .foregroundStyle(AppTheme.onSurfaceVariant)
+                                    Text(q).foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                    Spacer()
+                                    Image(systemName: "arrow.up.left")
+                                        .font(.system(size: 13)).foregroundStyle(AppTheme.onSurfaceVariant)
                                 }
+                                .padding(.vertical, 8)
                             }
-                            .padding(.vertical, 4)
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
-            }
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(results) { t in
+                            Button {
+                                player.playTrack(t, in: results)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ArtworkTile(title: t.title, url: t.thumbnail)
+                                        .frame(width: 48, height: 48)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(t.title).font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                        HStack(spacing: 6) {
+                                            Text(t.artist).font(.system(size: 12))
+                                                .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                                            if t.sourceID != SourceID.youtube {
+                                                Text(SourceRegistry.shared.source(t.sourceID)?.displayName ?? t.sourceID)
+                                                    .font(.system(size: 9, weight: .bold))
+                                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                                    .background(AppTheme.surfaceVariant, in: Capsule())
+                                                    .foregroundStyle(AppTheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                    Spacer()
+                                    if t.duration > 0 {
+                                        Text(time(t.duration)).font(.system(size: 12))
+                                            .foregroundStyle(AppTheme.onSurfaceVariant)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
 
-            if results.isEmpty && !library.loading {
-                Spacer()
-                Text(L.t("search_empty"))
-                    .foregroundStyle(AppTheme.onSurfaceVariant)
+                if results.isEmpty && !library.loading {
+                    Spacer()
+                    VStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 34)).foregroundStyle(AppTheme.onSurfaceVariant)
+                        Text(trimmedQuery.isEmpty ? L.t("search_empty")
+                                                  : (library.errorText ?? L.t("search_empty")))
+                            .foregroundStyle(AppTheme.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
+                    }
                     .frame(maxWidth: .infinity)
-                Spacer()
+                    Spacer()
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 160)
         .background(AppTheme.background)
     }
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
     private func time(_ d: TimeInterval) -> String {
         let s = Int(d); return String(format: "%d:%02d", s / 60, s % 60)
