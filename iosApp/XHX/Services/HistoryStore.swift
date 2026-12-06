@@ -23,6 +23,12 @@ struct StoredTrack: Codable, Hashable {
     }
 }
 
+/// One playback event, timestamped (feeds the "Your Replay" stats).
+struct PlayEvent: Codable, Hashable {
+    let id: String
+    let date: Date
+}
+
 /// Liked songs, play history and play counts — persisted to UserDefaults.
 final class HistoryStore: ObservableObject {
     static let shared = HistoryStore()
@@ -30,11 +36,14 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var favorites: [YTTrack] = []
     @Published private(set) var recent: [YTTrack] = []
     @Published private(set) var playCounts: [String: Int] = [:]
+    @Published private(set) var events: [PlayEvent] = []
 
     private let favKey = "xhx.favorites.v1"
     private let recentKey = "xhx.recent.v1"
     private let countKey = "xhx.playcounts.v1"
+    private let eventsKey = "xhx.events.v1"
     private let maxRecent = 100
+    private let maxEvents = 20000
 
     private init() { load() }
 
@@ -54,6 +63,8 @@ final class HistoryStore: ObservableObject {
         recent.insert(t, at: 0)
         if recent.count > maxRecent { recent = Array(recent.prefix(maxRecent)) }
         playCounts[t.id, default: 0] += 1
+        events.append(PlayEvent(id: t.id, date: Date()))
+        if events.count > maxEvents { events = Array(events.suffix(maxEvents)) }
         save()
     }
 
@@ -70,6 +81,9 @@ final class HistoryStore: ObservableObject {
         if let data = d.data(forKey: countKey), let m = try? JSONDecoder().decode([String: Int].self, from: data) {
             playCounts = m
         }
+        if let data = d.data(forKey: eventsKey), let ev = try? JSONDecoder().decode([PlayEvent].self, from: data) {
+            events = ev
+        }
     }
 
     private func save() {
@@ -77,5 +91,6 @@ final class HistoryStore: ObservableObject {
         if let data = try? JSONEncoder().encode(favorites.map(StoredTrack.init)) { d.set(data, forKey: favKey) }
         if let data = try? JSONEncoder().encode(recent.map(StoredTrack.init)) { d.set(data, forKey: recentKey) }
         if let data = try? JSONEncoder().encode(playCounts) { d.set(data, forKey: countKey) }
+        if let data = try? JSONEncoder().encode(events) { d.set(data, forKey: eventsKey) }
     }
 }
