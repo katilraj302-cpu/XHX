@@ -27,6 +27,10 @@ final class PlayerModel: ObservableObject {
     @Published var shuffleEnabled = false
     @Published var repeatAll = true
 
+    // Sleep timer
+    @Published var sleepTimerEndsAt: Date?
+    @Published var sleepTimerRemaining: Double = 0
+
     private let deckA = AVPlayer()
     private let deckB = AVPlayer()
     private var activeIsA = true
@@ -125,6 +129,36 @@ final class PlayerModel: ObservableObject {
         active.seek(to: t)
     }
 
+    // MARK: Sleep timer
+
+    /// Fade out and pause when the timer runs out. `minutes` of 0 turns it off.
+    func setSleepTimer(minutes: Int) {
+        if minutes <= 0 {
+            sleepTimerEndsAt = nil
+            sleepTimerRemaining = 0
+            return
+        }
+        sleepTimerEndsAt = Date().addingTimeInterval(Double(minutes) * 60)
+        sleepTimerRemaining = Double(minutes) * 60
+    }
+
+    func cancelSleepTimer() {
+        sleepTimerEndsAt = nil
+        sleepTimerRemaining = 0
+    }
+
+    private func updateSleepTimer() {
+        guard let endsAt = sleepTimerEndsAt else { return }
+        let remaining = endsAt.timeIntervalSinceNow
+        if remaining <= 0 {
+            active.pause()
+            isPlaying = false
+            cancelSleepTimer()
+        } else {
+            sleepTimerRemaining = remaining
+        }
+    }
+
     // MARK: Loading
 
     private func load(_ track: YTTrack, autoPlay: Bool) async {
@@ -208,6 +242,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private func tick() {
+        updateSleepTimer()
         guard let item = active.currentItem else { return }
         let t = active.currentTime().seconds
         if t.isFinite { progress = t }

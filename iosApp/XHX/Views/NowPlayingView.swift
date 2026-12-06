@@ -9,6 +9,7 @@ struct NowPlayingView: View {
     @State private var scrubbing = false
     @State private var showLyrics = false
     @State private var showQueue = false
+    @State private var showSleepTimer = false
 
     var body: some View {
         ZStack {
@@ -52,6 +53,7 @@ struct NowPlayingView: View {
         .onAppear { scrub = player.progress }
         .sheet(isPresented: $showLyrics) { LyricsView().environmentObject(player) }
         .sheet(isPresented: $showQueue) { QueueView().environmentObject(player) }
+        .sheet(isPresented: $showSleepTimer) { SleepTimerView().environmentObject(player) }
     }
 
     private var topBar: some View {
@@ -64,6 +66,10 @@ struct NowPlayingView: View {
             Text(L.t("now_playing")).font(.system(size: 11, weight: .bold))
                 .foregroundStyle(AppTheme.onSurfaceVariant)
             Spacer()
+            Button { showSleepTimer = true } label: {
+                Image(systemName: player.sleepTimerEndsAt != nil ? "moon.zzz.fill" : "moon.zzz")
+                    .foregroundStyle(player.sleepTimerEndsAt != nil ? AppTheme.accent : AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
             Button { player.aiMixEnabled.toggle() } label: {
                 Image(systemName: "waveform.badge.magnifyingglass")
                     .foregroundStyle(player.aiMixEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
