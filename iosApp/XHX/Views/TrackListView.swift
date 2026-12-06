@@ -12,6 +12,7 @@ struct TrackListView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var history: HistoryStore
     @EnvironmentObject var downloads: DownloadManager
+    @State private var addTarget: YTTrack?
 
     var body: some View {
         ZStack {
@@ -63,6 +64,7 @@ struct TrackListView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $addTarget) { t in AddToPlaylistView(track: t) }
     }
 
     private func row(_ t: YTTrack) -> some View {
@@ -107,6 +109,12 @@ struct TrackListView: View {
                 history.toggleFavorite(t)
             } label: {
                 Label(L.t("like"), systemImage: history.isFavorite(t) ? "heart.slash" : "heart")
+            }
+
+            Button {
+                addTarget = t
+            } label: {
+                Label(L.t("add_to_playlist"), systemImage: "text.badge.plus")
             }
 
             Button {
