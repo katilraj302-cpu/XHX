@@ -24,14 +24,14 @@ struct NowPlayingView: View {
                             .font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant)
                             .lineLimit(1)
                         if player.aiMixEnabled {
-                            Text(player.mixActive ? "AI MIX" : "AI MIX READY")
+                            Text(player.mixActive ? L.t("mixing") : L.t("ai_mix"))
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(AppTheme.brandGradient, in: Capsule())
                                 .foregroundStyle(.white)
                         }
                     }
-                    Text(player.current?.title ?? "Nothing playing")
+                    Text(player.current?.title ?? L.t("listen_together_nothing_playing"))
                         .font(AppTheme.display(24, weight: .bold))
                         .foregroundStyle(AppTheme.onBackground)
                         .lineLimit(2).multilineTextAlignment(.center)
@@ -61,7 +61,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(AppTheme.onSurfaceVariant)
             }.buttonStyle(.plain)
             Spacer()
-            Text("NOW PLAYING").font(.system(size: 11, weight: .bold))
+            Text(L.t("now_playing")).font(.system(size: 11, weight: .bold))
                 .foregroundStyle(AppTheme.onSurfaceVariant)
             Spacer()
             Button { player.aiMixEnabled.toggle() } label: {
@@ -150,28 +150,28 @@ struct NowPlayingView: View {
                 VStack(spacing: 4) {
                     Image(systemName: favIcon).font(.system(size: 18))
                         .foregroundStyle(isFav ? AppTheme.accent : AppTheme.onSurfaceVariant)
-                    Text("Liked").font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
+                    Text(L.t("like")).font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
             }.buttonStyle(.plain)
 
             Button { showLyrics = true } label: {
                 VStack(spacing: 4) {
                     Image(systemName: "quote.bubble").font(.system(size: 18))
-                    Text("Lyrics").font(.system(size: 10))
+                    Text(L.t("open_lyrics")).font(.system(size: 10))
                 }.foregroundStyle(AppTheme.onSurfaceVariant)
             }.buttonStyle(.plain)
 
             Button { player.shuffleEnabled.toggle() } label: {
                 VStack(spacing: 4) {
                     Image(systemName: "shuffle").font(.system(size: 18))
-                    Text("Shuffle").font(.system(size: 10))
+                    Text(L.t("shuffle")).font(.system(size: 10))
                 }.foregroundStyle(player.shuffleEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
             }.buttonStyle(.plain)
 
             Button { showQueue = true } label: {
                 VStack(spacing: 4) {
                     Image(systemName: "list.bullet").font(.system(size: 18))
-                    Text("Up next").font(.system(size: 10))
+                    Text(L.t("up_next")).font(.system(size: 10))
                 }.foregroundStyle(AppTheme.onSurfaceVariant)
             }.buttonStyle(.plain)
 
@@ -179,7 +179,7 @@ struct NowPlayingView: View {
                 VStack(spacing: 4) {
                     Image(systemName: downloadIcon).font(.system(size: 18))
                         .foregroundStyle(isDownloaded ? AppTheme.accent : AppTheme.onSurfaceVariant)
-                    Text(isDownloaded ? "Saved" : "Save").font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
+                    Text(isDownloaded ? L.t("saved") : L.t("save")).font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
             }.buttonStyle(.plain)
         }

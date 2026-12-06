@@ -9,26 +9,26 @@ struct LibraryView: View {
     private struct Item: Identifiable { let id: String; let icon: String }
 
     private let items: [Item] = [
-        Item(id: "Playlists", icon: "square.stack.fill"),
-        Item(id: "Songs", icon: "music.note"),
-        Item(id: "Downloaded", icon: "arrow.down.circle.fill"),
-        Item(id: "Liked", icon: "heart.fill"),
-        Item(id: "History", icon: "clock.arrow.circlepath"),
-        Item(id: "Stats", icon: "chart.bar.fill"),
+        Item(id: "playlists", icon: "square.stack.fill"),
+        Item(id: "songs", icon: "music.note"),
+        Item(id: "downloaded", icon: "arrow.down.circle.fill"),
+        Item(id: "auto_liked", icon: "heart.fill"),
+        Item(id: "history", icon: "clock.arrow.circlepath"),
+        Item(id: "stats", icon: "chart.bar.fill"),
     ]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Library").font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
+                    Text(L.t("library")).font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
                     ForEach(items) { item in
                         NavigationLink(value: item.id) {
                             HStack(spacing: 14) {
                                 RoundedRectangle(cornerRadius: 10).fill(AppTheme.surfaceVariant)
                                     .frame(width: 46, height: 46)
                                     .overlay(Image(systemName: item.icon).foregroundStyle(AppTheme.accent))
-                                Text(item.id).font(.system(size: 16, weight: .medium))
+                                Text(L.t(item.id)).font(.system(size: 16, weight: .medium))
                                     .foregroundStyle(AppTheme.onBackground)
                                 Spacer()
                                 Text(badge(for: item.id)).font(.system(size: 13))
@@ -52,10 +52,10 @@ struct LibraryView: View {
 
     private func badge(for key: String) -> String {
         switch key {
-        case "Downloaded": return downloads.downloaded.isEmpty ? "" : "\(downloads.downloaded.count)"
-        case "Liked": return history.favorites.isEmpty ? "" : "\(history.favorites.count)"
-        case "History": return history.recent.isEmpty ? "" : "\(history.recent.count)"
-        case "Songs": return library.homeTracks.isEmpty ? "" : "\(library.homeTracks.count)"
+        case "downloaded": return downloads.downloaded.isEmpty ? "" : "\(downloads.downloaded.count)"
+        case "auto_liked": return history.favorites.isEmpty ? "" : "\(history.favorites.count)"
+        case "history": return history.recent.isEmpty ? "" : "\(history.recent.count)"
+        case "songs": return library.homeTracks.isEmpty ? "" : "\(library.homeTracks.count)"
         default: return ""
         }
     }
@@ -63,17 +63,21 @@ struct LibraryView: View {
     @ViewBuilder
     private func destination(_ key: String) -> some View {
         switch key {
-        case "Songs":
-            TrackListView(title: "Songs", tracks: library.homeTracks, mode: .plain, emptyText: "YouTube Music se songs load ho rahe hain…")
-        case "Downloaded":
-            TrackListView(title: "Downloaded", tracks: downloads.downloaded, mode: .downloads, emptyText: "Koi download nahi. Now Playing me Save dabao.")
-        case "Liked":
-            TrackListView(title: "Liked", tracks: history.favorites, mode: .favorites, emptyText: "Koi liked gaana nahi.")
-        case "History":
-            TrackListView(title: "History", tracks: history.recent, mode: .history, emptyText: "Abhi kuch play nahi kiya.")
-        case "Playlists":
+        case "songs":
+            TrackListView(title: L.t("songs"), tracks: library.homeTracks, mode: .plain,
+                          emptyText: L.t("loading_your_library"))
+        case "downloaded":
+            TrackListView(title: L.t("downloaded"), tracks: downloads.downloaded, mode: .downloads,
+                          emptyText: L.t("nothing_downloading"))
+        case "auto_liked":
+            TrackListView(title: L.t("auto_liked"), tracks: history.favorites, mode: .favorites,
+                          emptyText: L.t("auto_empty_liked_subtitle"))
+        case "history":
+            TrackListView(title: L.t("history"), tracks: history.recent, mode: .history,
+                          emptyText: L.t("history_empty"))
+        case "playlists":
             PlaylistsView()
-        case "Stats":
+        case "stats":
             StatsView()
         default:
             Text("—")

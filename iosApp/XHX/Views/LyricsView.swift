@@ -13,9 +13,9 @@ struct LyricsView: View {
                 AppTheme.background.ignoresSafeArea()
                 content
             }
-            .navigationTitle(player.current?.title ?? "Lyrics")
+            .navigationTitle(player.current?.title ?? L.t("open_lyrics"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L.t("done")) { dismiss() } }
             }
         }
         .preferredColorScheme(.dark)
@@ -56,7 +56,7 @@ struct LyricsView: View {
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "quote.bubble").font(.system(size: 40)).foregroundStyle(AppTheme.onSurfaceVariant)
-                Text("Is gaane ke lyrics nahi mile.").font(.system(size: 14)).foregroundStyle(AppTheme.onSurfaceVariant)
+                Text(L.t("no_lyrics_for_track")).font(.system(size: 14)).foregroundStyle(AppTheme.onSurfaceVariant)
             }
         }
     }

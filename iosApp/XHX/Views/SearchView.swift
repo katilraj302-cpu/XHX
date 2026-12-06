@@ -7,7 +7,7 @@ struct SearchView: View {
     @State private var sourceFilter = "all"
 
     private var chips: [(id: String, name: String)] {
-        [("all", "All")] + SourceRegistry.shared.all.map { ($0.id, $0.displayName) }
+        [("all", L.t("library_source_all"))] + SourceRegistry.shared.all.map { ($0.id, $0.displayName) }
     }
 
     private var results: [YTTrack] {
@@ -17,13 +17,13 @@ struct SearchView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Search").font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
+            Text(L.t("search")).font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
 
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.onSurfaceVariant)
                 TextField("", text: $query)
                     .placeholder(when: query.isEmpty) {
-                        Text("Songs, artists, albums…").foregroundStyle(AppTheme.onSurfaceVariant)
+                        Text(L.t("search_hint")).foregroundStyle(AppTheme.onSurfaceVariant)
                     }
                     .foregroundStyle(AppTheme.onBackground)
                     .autocorrectionDisabled()
@@ -92,7 +92,7 @@ struct SearchView: View {
 
             if results.isEmpty && !library.loading {
                 Spacer()
-                Text("Search YouTube Music, JioSaavn, SoundCloud")
+                Text(L.t("search_empty"))
                     .foregroundStyle(AppTheme.onSurfaceVariant)
                     .frame(maxWidth: .infinity)
                 Spacer()

@@ -13,11 +13,11 @@ struct PlaylistDetailView: View {
                     ZStack { AppTheme.background.ignoresSafeArea(); ProgressView().tint(AppTheme.accent) }
                 } else {
                     TrackListView(title: playlist.title, tracks: tracks, mode: .plain,
-                                  emptyText: "Is playlist me songs nahi mile.")
+                                  emptyText: L.t("no_results"))
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L.t("close")) { dismiss() } }
             }
         }
         .preferredColorScheme(.dark)

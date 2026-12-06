@@ -129,7 +129,7 @@ final class PlayerModel: ObservableObject {
 
     private func load(_ track: YTTrack, autoPlay: Bool) async {
         isBuffering = true
-        status = "Resolving \(track.title)…"
+        status = "\(track.title) · \(L.t("cast_expanded_controller_loading"))"
         mixActive = false
         mixScheduled = false
         fadeStarted = false
@@ -171,7 +171,7 @@ final class PlayerModel: ObservableObject {
             await preloadNext()
         } catch {
             isBuffering = false
-            status = "Playback error: \(error.localizedDescription)"
+            status = "\(L.t("error_message_fallback")) \(error.localizedDescription)"
         }
     }
 

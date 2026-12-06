@@ -10,7 +10,7 @@ struct PlaylistsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Playlists").font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
+                    Text(L.t("playlists")).font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
                     Spacer()
                     Button { showSettings = true } label: {
                         Image(systemName: "slider.horizontal.3")
@@ -19,7 +19,7 @@ struct PlaylistsView: View {
                 }
 
                 if library.playlists.isEmpty {
-                    Text("Playlists from YouTube Music appear here.")
+                    Text(L.t("library_empty"))
                         .font(.system(size: 13)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
 

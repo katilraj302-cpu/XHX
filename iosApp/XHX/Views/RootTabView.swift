@@ -41,12 +41,12 @@ struct RootTabView: View {
 
 private struct TabBar: View {
     @Binding var tab: Int
-    private let items: [(String, String)] = [
-        ("Home", "house.fill"),
-        ("Playlists", "music.note.list"),
-        ("Podcasts", "dot.radiowaves.left.and.right"),
-        ("Search", "magnifyingglass"),
-        ("Library", "books.vertical.fill")
+    private let items: [(key: String, icon: String)] = [
+        ("home", "house.fill"),
+        ("playlists", "music.note.list"),
+        ("podcasts", "dot.radiowaves.left.and.right"),
+        ("library", "books.vertical.fill"),
+        ("search", "magnifyingglass")
     ]
     var body: some View {
         HStack {
@@ -55,8 +55,8 @@ private struct TabBar: View {
                     tab = i
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: items[i].1).font(.system(size: 19))
-                        Text(items[i].0).font(.system(size: 10))
+                        Image(systemName: items[i].icon).font(.system(size: 19))
+                        Text(L.t(items[i].key)).font(.system(size: 10)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(tab == i ? AppTheme.accent : AppTheme.onSurfaceVariant)

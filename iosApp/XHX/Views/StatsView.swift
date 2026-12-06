@@ -26,19 +26,19 @@ struct StatsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {
-                        statCard("Total plays", "\(history.playCounts.values.reduce(0, +))")
-                        statCard("Unique songs", "\(history.playCounts.count)")
+                        statCard(L.t("stats_plays"), "\(history.playCounts.values.reduce(0, +))")
+                        statCard(L.t("songs"), "\(history.playCounts.count)")
                     }
                     HStack(spacing: 12) {
-                        statCard("Liked", "\(history.favorites.count)")
-                        statCard("In history", "\(history.recent.count)")
+                        statCard(L.t("auto_liked"), "\(history.favorites.count)")
+                        statCard(L.t("history"), "\(history.recent.count)")
                     }
 
-                    Text("Most played").font(AppTheme.display(20, weight: .bold))
+                    Text(L.t("library_most_played")).font(AppTheme.display(20, weight: .bold))
                         .foregroundStyle(AppTheme.onBackground).padding(.top, 6)
 
                     if top.isEmpty {
-                        Text("Abhi stats khali hai — thoda music play karo.")
+                        Text(L.t("library_empty"))
                             .font(.system(size: 13)).foregroundStyle(AppTheme.onSurfaceVariant)
                     }
 
@@ -65,7 +65,7 @@ struct StatsView: View {
                 .padding(.horizontal, 16).padding(.vertical, 10).padding(.bottom, 140)
             }
         }
-        .navigationTitle("Stats")
+        .navigationTitle(L.t("stats"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

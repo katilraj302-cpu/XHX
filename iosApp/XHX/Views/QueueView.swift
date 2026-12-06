@@ -11,26 +11,26 @@ struct QueueView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         if let cur = player.current {
-                            Text("NOW PLAYING").font(.system(size: 11, weight: .bold))
+                            Text(L.t("now_playing").uppercased()).font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(AppTheme.onSurfaceVariant).padding(.top, 8)
                             row(cur, isCurrent: true)
-                            Text("UP NEXT").font(.system(size: 11, weight: .bold))
+                            Text(L.t("up_next").uppercased()).font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(AppTheme.onSurfaceVariant).padding(.top, 14)
                         }
                         ForEach(player.upNext) { t in
                             row(t, isCurrent: false)
                         }
                         if player.upNext.isEmpty && player.current == nil {
-                            Text("Queue khali hai.").font(.system(size: 14))
+                            Text(L.t("error_message_end_of_playlist")).font(.system(size: 14))
                                 .foregroundStyle(AppTheme.onSurfaceVariant).padding(.top, 20)
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 40)
                 }
             }
-            .navigationTitle("Up next")
+            .navigationTitle(L.t("queue"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L.t("done")) { dismiss() } }
             }
         }
         .preferredColorScheme(.dark)

@@ -7,7 +7,7 @@ struct TrackListView: View {
     let title: String
     let tracks: [YTTrack]
     var mode: TrackListMode = .plain
-    var emptyText: String = "Abhi kuch nahi hai."
+    var emptyText: String = L.t("library_empty")
 
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var history: HistoryStore

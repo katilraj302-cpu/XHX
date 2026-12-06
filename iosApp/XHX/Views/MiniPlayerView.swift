@@ -52,7 +52,7 @@ struct MiniPlayerView: View {
 
     private var subtitle: String {
         if player.mixActive {
-            return "AI Mix · mixing \(Int(player.mixSecondsLeft))s"
+            return "\(L.t("mixing")) · \(L.f("mix_view_seconds", Int(player.mixSecondsLeft)))"
         }
         return player.current?.artist ?? ""
     }

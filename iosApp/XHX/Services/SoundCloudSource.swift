@@ -33,7 +33,7 @@ final class SoundCloudSource: MusicSource {
     }
 
     func resolveAudio(rawID: String) async throws -> PlayableAudio {
-        guard let cid = await ensureClientID() else { throw StreamError.blocked("SoundCloud client_id nahi mila") }
+        guard let cid = await ensureClientID() else { throw StreamError.blocked("SoundCloud unavailable") }
         guard let url = URL(string: "\(base)/tracks/\(rawID)?client_id=\(cid)") else { throw StreamError.decoding }
         let (data, resp) = try await session.data(from: url)
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {

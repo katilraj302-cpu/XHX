@@ -13,11 +13,11 @@ struct PodcastsView: View {
                 AppTheme.background.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Podcasts").font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
+                        Text(L.t("podcasts")).font(AppTheme.display(30, weight: .heavy)).padding(.top, 8)
 
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.onSurfaceVariant)
-                            TextField("Podcast search karo…", text: $query)
+                            TextField(L.t("search_podcasts_hint"), text: $query)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .foregroundStyle(AppTheme.onBackground)
@@ -44,7 +44,7 @@ struct PodcastsView: View {
                         }
 
                         if shows.isEmpty && !loading {
-                            Text("Koi podcast search karo — dus lakh+ shows iTunes se.")
+                            Text(L.t("podcast_search_hint"))
                                 .font(.system(size: 13)).foregroundStyle(AppTheme.onSurfaceVariant)
                         }
                     }
@@ -99,7 +99,7 @@ struct EpisodeListView: View {
                             .buttonStyle(.plain)
                         }
                         if episodes.isEmpty {
-                            Text("Is show me episodes nahi mile.").font(.system(size: 13))
+                            Text(L.t("no_results")).font(.system(size: 13))
                                 .foregroundStyle(AppTheme.onSurfaceVariant).padding(.top, 20)
                         }
                     }

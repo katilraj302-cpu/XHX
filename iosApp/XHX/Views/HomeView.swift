@@ -3,13 +3,14 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
-    private let chips = ["Relax", "Romance", "Feel good", "Party", "Workout", "Focus"]
+    private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
+                         "shelf_party", "shelf_workout", "shelf_focus"]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("Home")
+                    Text(L.t("home"))
                         .font(AppTheme.display(30, weight: .heavy))
                     Spacer()
                     AiMixBadge(enabled: player.aiMixEnabled) {
@@ -22,7 +23,7 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(chips, id: \.self) { c in
-                            Text(c)
+                            Text(L.t(c))
                                 .font(.system(size: 14, weight: .semibold))
                                 .padding(.horizontal, 16).padding(.vertical, 8)
                                 .background(AppTheme.surfaceVariant, in: Capsule())
@@ -35,7 +36,7 @@ struct HomeView: View {
                     Text(err).font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
 
-                Text("Made for you").font(AppTheme.display(20, weight: .bold))
+                Text(L.t("top_picks_for_you")).font(AppTheme.display(20, weight: .bold))
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                     ForEach(library.homeTracks) { t in
@@ -57,7 +58,7 @@ struct HomeView: View {
                 if library.loading {
                     HStack(spacing: 8) {
                         ProgressView().tint(AppTheme.accent)
-                        Text("Loading from YouTube Music…").font(.system(size: 12))
+                        Text(L.t("loading_your_library")).font(.system(size: 12))
                             .foregroundStyle(AppTheme.onSurfaceVariant)
                     }
                 }
@@ -108,7 +109,7 @@ struct AiMixBadge: View {
         Button(action: onTap) {
             HStack(spacing: 5) {
                 Image(systemName: "waveform.badge.magnifyingglass").font(.system(size: 11))
-                Text(enabled ? "AI Mix ON" : "AI Mix OFF").font(.system(size: 11, weight: .bold))
+                Text(enabled ? L.t("ai_mix") : L.t("ai_mix_stopped")).font(.system(size: 11, weight: .bold))
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(enabled ? AnyShapeStyle(AppTheme.brandGradient) : AnyShapeStyle(AppTheme.surfaceVariant), in: Capsule())
