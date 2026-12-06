@@ -7,6 +7,9 @@ struct ArtistView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var tracks: [YTTrack] = []
     @State private var loading = true
+    @ObservedObject private var speedDial = SpeedDialStore.shared
+
+    private var pin: ArtistPin { ArtistPin(name: name, thumb: tracks.first?.thumbnail?.absoluteString) }
 
     var body: some View {
         ZStack {
@@ -75,6 +78,13 @@ struct ArtistView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button(L.t("done")) { dismiss() } }
+            ToolbarItem(placement: .primaryAction) {
+                Button { speedDial.toggleArtist(pin) } label: {
+                    Image(systemName: speedDial.containsArtist(pin) ? "pin.fill" : "pin")
+                }
+                .accessibilityLabel(L.t(speedDial.containsArtist(pin)
+                                         ? "remove_from_speed_dial" : "pin_artist_to_speed_dial"))
+            }
         }
         .task {
             tracks = (try? await InnerTube.shared.search(name)) ?? []

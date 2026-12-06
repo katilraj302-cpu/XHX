@@ -5,6 +5,7 @@ struct PlaylistDetailView: View {
     @State private var tracks: [YTTrack] = []
     @State private var loading = true
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var speedDial = SpeedDialStore.shared
 
     var body: some View {
         NavigationStack {
@@ -18,6 +19,15 @@ struct PlaylistDetailView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.t("close")) { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        speedDial.togglePlaylist(playlist)
+                    } label: {
+                        Image(systemName: speedDial.containsPlaylist(playlist) ? "pin.fill" : "pin")
+                    }
+                    .accessibilityLabel(L.t(speedDial.containsPlaylist(playlist)
+                                             ? "remove_from_speed_dial" : "add_to_speed_dial"))
+                }
             }
         }
         .preferredColorScheme(.dark)

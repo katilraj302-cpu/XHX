@@ -54,6 +54,13 @@ final class PlayerModel: ObservableObject {
     private var ticker: Timer?
     private var fadeTimer: Timer?
     private var analyzing: Set<String> = []
+    /// Track ids played or suggested during this app session (for "Don't repeat songs").
+    private var sessionPlayed: Set<String> = []
+
+    /// Dial's "Don't repeat songs in current session" preference.
+    private var dontRepeatSongsPref: Bool {
+        UserDefaults.standard.bool(forKey: "xhx.dontRepeatSongs")
+    }
 
     private var outgoingAnalysis: TrackAnalysisLite?
     private var incomingAnalysis: TrackAnalysisLite?
@@ -149,7 +156,13 @@ final class PlayerModel: ObservableObject {
         status = L.t("cast_expanded_controller_loading")
         Task {
             if let list = try? await InnerTube.shared.radio(forVideoId: track.rawID), !list.isEmpty {
-                setQueue(list)
+                var radio = list
+                if self.dontRepeatSongsPref {
+                    let fresh = list.filter { !self.sessionPlayed.contains($0.id) }
+                    if !fresh.isEmpty { radio = fresh }
+                }
+                for t in radio { self.sessionPlayed.insert(t.id) }
+                setQueue(radio)
             } else {
                 status = ""
                 next()
@@ -309,6 +322,7 @@ final class PlayerModel: ObservableObject {
             status = ""
             startTicker()
             if autoPlay { HistoryStore.shared.recordPlay(track) }
+            sessionPlayed.insert(track.id)
 
             // Kick off analysis of the current head (best effort) and preload next.
             Task.detached { [weak self] in

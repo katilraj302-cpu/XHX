@@ -7,7 +7,11 @@ final class SpeedDialStore: ObservableObject {
     static let shared = SpeedDialStore()
 
     @Published private(set) var pins: [YTTrack] = []
+    @Published private(set) var playlistPins: [YTPlaylist] = []
+    @Published private(set) var artistPins: [ArtistPin] = []
     private let key = "xhx.speeddial.pins"
+    private let playlistKey = "xhx.speeddial.playlists"
+    private let artistKey = "xhx.speeddial.artists"
     private let maxPins = 20
 
     private init() { load() }
@@ -33,7 +37,48 @@ final class SpeedDialStore: ObservableObject {
         save()
     }
 
-    func clear() { pins = []; save() }
+    // MARK: Playlist pins
+
+    func containsPlaylist(_ p: YTPlaylist) -> Bool { playlistPins.contains { $0.id == p.id } }
+
+    func addPlaylist(_ p: YTPlaylist) {
+        guard !containsPlaylist(p) else { return }
+        playlistPins.append(p)
+        if playlistPins.count > maxPins { playlistPins = Array(playlistPins.prefix(maxPins)) }
+        savePlaylists()
+    }
+
+    func removePlaylist(_ p: YTPlaylist) {
+        playlistPins.removeAll { $0.id == p.id }
+        savePlaylists()
+    }
+
+    func togglePlaylist(_ p: YTPlaylist) { containsPlaylist(p) ? removePlaylist(p) : addPlaylist(p) }
+
+    // MARK: Artist pins
+
+    func containsArtist(_ a: ArtistPin) -> Bool { artistPins.contains { $0.id == a.id } }
+
+    func addArtist(_ a: ArtistPin) {
+        guard !containsArtist(a) else { return }
+        artistPins.append(a)
+        if artistPins.count > maxPins { artistPins = Array(artistPins.prefix(maxPins)) }
+        saveArtists()
+    }
+
+    func removeArtist(_ a: ArtistPin) {
+        artistPins.removeAll { $0.id == a.id }
+        saveArtists()
+    }
+
+    func toggleArtist(_ a: ArtistPin) { containsArtist(a) ? removeArtist(a) : addArtist(a) }
+
+    func clear() {
+        pins = []; playlistPins = []; artistPins = []
+        save(); savePlaylists(); saveArtists()
+    }
+
+    var isEmpty: Bool { pins.isEmpty && playlistPins.isEmpty && artistPins.isEmpty }
 
     // MARK: Persistence
 
@@ -43,9 +88,66 @@ final class SpeedDialStore: ObservableObject {
         }
     }
 
+    private func savePlaylists() {
+        if let data = try? JSONEncoder().encode(playlistPins.map(StoredPlaylist.init)) {
+            UserDefaults.standard.set(data, forKey: playlistKey)
+        }
+    }
+
+    private func saveArtists() {
+        if let data = try? JSONEncoder().encode(artistPins) {
+            UserDefaults.standard.set(data, forKey: artistKey)
+        }
+    }
+
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let stored = try? JSONDecoder().decode([StoredTrack].self, from: data) else { return }
-        pins = stored.map(\.track)
+        if let data = UserDefaults.standard.data(forKey: key),
+           let stored = try? JSONDecoder().decode([StoredTrack].self, from: data) {
+            pins = stored.map(\.track)
+        }
+        if let data = UserDefaults.standard.data(forKey: playlistKey),
+           let stored = try? JSONDecoder().decode([StoredPlaylist].self, from: data) {
+            playlistPins = stored.map(\.playlist)
+        }
+        if let data = UserDefaults.standard.data(forKey: artistKey),
+           let stored = try? JSONDecoder().decode([ArtistPin].self, from: data) {
+            artistPins = stored
+        }
+    }
+}
+
+/// A pinned artist (name + optional artwork), shown in the Home speed dial.
+struct ArtistPin: Identifiable, Hashable, Codable {
+    var id: String { name }
+    let name: String
+    let thumb: String?
+
+    init(name: String, thumb: String? = nil) {
+        self.name = name
+        self.thumb = thumb
+    }
+
+    var thumbURL: URL? { thumb.flatMap { URL(string: $0) } }
+}
+
+/// Codable snapshot of a pinned playlist (survives relaunch).
+struct StoredPlaylist: Codable, Hashable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let thumb: String?
+    let trackCount: Int
+
+    init(_ p: YTPlaylist) {
+        id = p.id
+        title = p.title
+        subtitle = p.subtitle
+        thumb = p.thumbnail?.absoluteString
+        trackCount = p.trackCount
+    }
+
+    var playlist: YTPlaylist {
+        YTPlaylist(id: id, title: title, subtitle: subtitle,
+                   thumbnail: thumb.flatMap { URL(string: $0) }, trackCount: trackCount)
     }
 }

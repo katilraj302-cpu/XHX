@@ -10,6 +10,8 @@ struct HomeView: View {
     @State private var selectedPlaylist: YTPlaylist?
     @State private var showExplore = false
     @State private var moodCategory: ExploreCategory?
+    @State private var speedPlaylist: YTPlaylist?
+    @State private var speedArtist: ArtistPin?
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -28,6 +30,8 @@ struct HomeView: View {
                 .padding(.top, 8)
 
                 if showSpeedDial { speedDialRow }
+                if showSpeedDial { speedPlaylistRow }
+                if showSpeedDial { speedArtistRow }
 
                 Button(action: onOpenSearch) {
                     HStack(spacing: 10) {
@@ -120,6 +124,12 @@ struct HomeView: View {
         .sheet(item: $moodCategory) { c in
             NavigationStack { ExploreCategoryView(category: c) }.environmentObject(player)
         }
+        .sheet(item: $speedPlaylist) { p in
+            PlaylistDetailView(playlist: p)
+        }
+        .sheet(item: $speedArtist) { a in
+            NavigationStack { ArtistView(name: a.name) }.environmentObject(player)
+        }
     }
 
     /// Dial's speed dial — quick-tap pinned tracks at the top of Home.
@@ -154,6 +164,81 @@ struct HomeView: View {
         .onTapGesture { player.playTrack(t, in: speedDial.pins) }
         .contextMenu {
             Button(role: .destructive) { speedDial.remove(t) } label: {
+                Label(L.t("remove_from_speed_dial"), systemImage: "pin.slash")
+            }
+        }
+    }
+
+    /// Pinned playlists / albums under the track speed dial.
+    @ViewBuilder
+    private var speedPlaylistRow: some View {
+        if !speedDial.playlistPins.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.t("speed_dial_source"))
+                    .font(AppTheme.display(18, weight: .bold))
+                    .foregroundStyle(AppTheme.onBackground)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(speedDial.playlistPins) { p in
+                            speedPlaylistTile(p)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func speedPlaylistTile(_ p: YTPlaylist) -> some View {
+        VStack(spacing: 6) {
+            ArtworkTile(title: p.title, url: p.thumbnail)
+                .frame(width: 64, height: 64)
+            Text(p.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(AppTheme.onBackground)
+                .lineLimit(1).frame(width: 72)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { speedPlaylist = p }
+        .contextMenu {
+            Button(role: .destructive) { speedDial.removePlaylist(p) } label: {
+                Label(L.t("remove_from_speed_dial"), systemImage: "pin.slash")
+            }
+        }
+    }
+
+    /// Pinned artists under the playlist speed dial.
+    @ViewBuilder
+    private var speedArtistRow: some View {
+        if !speedDial.artistPins.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.t("speed_dial_grid"))
+                    .font(AppTheme.display(18, weight: .bold))
+                    .foregroundStyle(AppTheme.onBackground)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(speedDial.artistPins) { a in
+                            speedArtistTile(a)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func speedArtistTile(_ a: ArtistPin) -> some View {
+        VStack(spacing: 6) {
+            ArtworkTile(title: a.name, url: a.thumbURL)
+                .clipShape(Circle())
+                .frame(width: 64, height: 64)
+            Text(a.name)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(AppTheme.onBackground)
+                .lineLimit(1).frame(width: 72)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { speedArtist = a }
+        .contextMenu {
+            Button(role: .destructive) { speedDial.removeArtist(a) } label: {
                 Label(L.t("remove_from_speed_dial"), systemImage: "pin.slash")
             }
         }
