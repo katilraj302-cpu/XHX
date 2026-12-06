@@ -139,6 +139,16 @@ struct TrackListView: View {
             }
 
             Button {
+                SpeedDialStore.shared.toggle(t)
+            } label: {
+                if SpeedDialStore.shared.contains(t) {
+                    Label(L.t("remove_from_speed_dial"), systemImage: "pin.slash")
+                } else {
+                    Label(L.t("add_to_speed_dial"), systemImage: "pin")
+                }
+            }
+
+            Button {
                 player.startRadio(t)
             } label: {
                 Label(L.t("start_radio"), systemImage: "dot.radiowaves.left.and.right")

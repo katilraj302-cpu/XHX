@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
+    @ObservedObject private var speedDial = SpeedDialStore.shared
     var onOpenSearch: () -> Void = {}
     var onSearch: (String) -> Void = { _ in }
     @State private var selectedPlaylist: YTPlaylist?
@@ -24,6 +25,8 @@ struct HomeView: View {
                     .padding(.top, 6)
                 }
                 .padding(.top, 8)
+
+                speedDialRow
 
                 Button(action: onOpenSearch) {
                     HStack(spacing: 10) {
@@ -115,6 +118,43 @@ struct HomeView: View {
         }
         .sheet(item: $moodCategory) { c in
             NavigationStack { ExploreCategoryView(category: c) }.environmentObject(player)
+        }
+    }
+
+    /// Dial's speed dial — quick-tap pinned tracks at the top of Home.
+    @ViewBuilder
+    private var speedDialRow: some View {
+        if !speedDial.pins.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.t("speed_dial_pins"))
+                    .font(AppTheme.display(18, weight: .bold))
+                    .foregroundStyle(AppTheme.onBackground)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(speedDial.pins) { t in
+                            speedDialTile(t)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func speedDialTile(_ t: YTTrack) -> some View {
+        VStack(spacing: 6) {
+            ArtworkTile(title: t.title, url: t.thumbnail)
+                .frame(width: 64, height: 64)
+            Text(t.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(AppTheme.onBackground)
+                .lineLimit(1).frame(width: 72)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { player.playTrack(t, in: speedDial.pins) }
+        .contextMenu {
+            Button(role: .destructive) { speedDial.remove(t) } label: {
+                Label(L.t("remove_from_speed_dial"), systemImage: "pin.slash")
+            }
         }
     }
 
