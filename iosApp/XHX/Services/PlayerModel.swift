@@ -23,10 +23,19 @@ final class PlayerModel: ObservableObject {
     @Published var mixSecondsLeft: Double = 0
     @Published var isBuffering = false
 
+    /// Repeat behaviour, mirroring Dial's repeat button (off → all → one).
+    enum RepeatMode: String, CaseIterable, Identifiable {
+        case off, all, one
+        var id: String { rawValue }
+    }
+
     // Settings
     @Published var crossfadeSeconds: Double = 12
     @Published var shuffleEnabled = false
     @Published var repeatAll = true
+    @Published var repeatMode: RepeatMode = .all {
+        didSet { repeatAll = (repeatMode != .off) }
+    }
     @Published var playbackRate: Float = 1.0
     @Published var audioQuality: AudioQuality = AudioQuality.current
 
@@ -54,6 +63,7 @@ final class PlayerModel: ObservableObject {
     private var fadeStarted = false
     private var fadeStartTime: Date?
     private var plannedFade: Double = 12
+    private var advancing = false
 
     init() {
         configureSession()
@@ -266,6 +276,7 @@ final class PlayerModel: ObservableObject {
     // MARK: Loading
 
     private func load(_ track: YTTrack, autoPlay: Bool) async {
+        advancing = false
         isBuffering = true
         status = "\(track.title) · \(L.t("cast_expanded_controller_loading"))"
         mixActive = false
@@ -358,6 +369,16 @@ final class PlayerModel: ObservableObject {
             if d.isFinite && d > 0 { duration = d }
         }
         updateNowPlayingInfo()
+
+        // End of the track → advance or repeat. When AI Mix already scheduled a
+        // crossfade the fade itself advances, so we skip here.
+        if !advancing, !mixActive, !fadeStarted, duration > 1, t.isFinite, t >= duration - 0.35 {
+            if !(aiMixEnabled && mixScheduled) {
+                handleTrackEnd()
+                return
+            }
+        }
+
         guard aiMixEnabled, !mixScheduled, standbyReady, let next = standbyTrack else { return }
         guard duration > 0, t.isFinite else { return }
 
@@ -443,6 +464,41 @@ final class PlayerModel: ObservableObject {
                     timer.invalidate()
                     self.finishFade()
                 }
+            }
+        }
+    }
+
+    /// Cycle the repeat button: off → all → one → off.
+    func cycleRepeat() {
+        switch repeatMode {
+        case .off: repeatMode = .all
+        case .all: repeatMode = .one
+        case .one: repeatMode = .off
+        }
+    }
+
+    /// Called when the active deck reaches the end without a scheduled crossfade.
+    private func handleTrackEnd() {
+        guard !advancing else { return }
+        switch repeatMode {
+        case .one:
+            active.seek(to: .zero)
+            active.play()
+            active.rate = playbackRate
+            isPlaying = true
+            progress = 0
+        case .all:
+            advancing = true
+            next()
+        case .off:
+            if shuffleEnabled || index < queue.count - 1 {
+                advancing = true
+                next()
+            } else {
+                // Last track, repeat off → stop cleanly.
+                active.pause()
+                isPlaying = false
+                updateNowPlayingInfo()
             }
         }
     }

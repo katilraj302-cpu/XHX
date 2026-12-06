@@ -62,7 +62,13 @@ struct SettingsView: View {
                 // MARK: Playback
                 Section(L.t("playback")) {
                     Toggle(L.t("shuffle"), isOn: $player.shuffleEnabled)
-                    Toggle(L.t("repeat_all"), isOn: $player.repeatAll)
+                    Picker(selection: $player.repeatMode) {
+                        Text(L.t("repeat_off")).tag(PlayerModel.RepeatMode.off)
+                        Text(L.t("repeat_all")).tag(PlayerModel.RepeatMode.all)
+                        Text(L.t("repeat_one")).tag(PlayerModel.RepeatMode.one)
+                    } label: {
+                        Text(L.t("repeat_all"))
+                    }
                     Picker(selection: Binding(
                         get: { player.playbackRate },
                         set: { player.setRate($0) }
@@ -73,7 +79,7 @@ struct SettingsView: View {
                         Text("1.5×").tag(Float(1.5))
                         Text("2×").tag(Float(2.0))
                     } label: {
-                        Image(systemName: "gauge.with.dots.needle.67percent")
+                        Image(systemName: "speedometer")
                     }
                 }
 
@@ -225,6 +231,7 @@ struct SettingsView: View {
                 player.crossfadeSeconds = s.crossfadeSeconds
                 player.shuffleEnabled = s.shuffleEnabled
                 player.repeatAll = s.repeatAll
+                player.repeatMode = s.repeatAll ? .all : .off
             }
             status = L.f("import_succeeded", "XHX", "1"); statusIsError = false
         case .failure(let e):

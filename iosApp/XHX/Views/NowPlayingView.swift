@@ -10,6 +10,7 @@ struct NowPlayingView: View {
     @State private var showLyrics = false
     @State private var showQueue = false
     @State private var showSleepTimer = false
+    @State private var showSpeed = false
 
     var body: some View {
         ZStack {
@@ -66,6 +67,7 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showLyrics) { LyricsView().environmentObject(player) }
         .sheet(isPresented: $showQueue) { QueueView().environmentObject(player) }
         .sheet(isPresented: $showSleepTimer) { SleepTimerView().environmentObject(player) }
+        .sheet(isPresented: $showSpeed) { SpeedSheet().environmentObject(player) }
     }
 
     private var topBar: some View {
@@ -173,44 +175,60 @@ struct NowPlayingView: View {
     }
 
     private var actionRow: some View {
-        HStack(spacing: 26) {
-            Button { if let c = player.current { history.toggleFavorite(c) } } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: favIcon).font(.system(size: 18))
-                        .foregroundStyle(isFav ? AppTheme.accent : AppTheme.onSurfaceVariant)
-                    Text(L.t("like")).font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
-                }
-            }.buttonStyle(.plain)
-
-            Button { showLyrics = true } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "quote.bubble").font(.system(size: 18))
-                    Text(L.t("open_lyrics")).font(.system(size: 10))
-                }.foregroundStyle(AppTheme.onSurfaceVariant)
-            }.buttonStyle(.plain)
-
-            Button { player.shuffleEnabled.toggle() } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "shuffle").font(.system(size: 18))
-                    Text(L.t("shuffle")).font(.system(size: 10))
-                }.foregroundStyle(player.shuffleEnabled ? AppTheme.accent : AppTheme.onSurfaceVariant)
-            }.buttonStyle(.plain)
-
-            Button { showQueue = true } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: "list.bullet").font(.system(size: 18))
-                    Text(L.t("up_next")).font(.system(size: 10))
-                }.foregroundStyle(AppTheme.onSurfaceVariant)
-            }.buttonStyle(.plain)
-
-            Button { if let c = player.current { download(c) } } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: downloadIcon).font(.system(size: 18))
-                        .foregroundStyle(isDownloaded ? AppTheme.accent : AppTheme.onSurfaceVariant)
-                    Text(isDownloaded ? L.t("saved") : L.t("save")).font(.system(size: 10)).foregroundStyle(AppTheme.onSurfaceVariant)
-                }
-            }.buttonStyle(.plain)
+        HStack(spacing: 16) {
+            actionButton(icon: favIcon, label: L.t("like"), active: isFav) {
+                if let c = player.current { history.toggleFavorite(c) }
+            }
+            actionButton(icon: "quote.bubble", label: L.t("open_lyrics"), active: false) {
+                showLyrics = true
+            }
+            actionButton(icon: "shuffle", label: L.t("shuffle"), active: player.shuffleEnabled) {
+                player.shuffleEnabled.toggle()
+            }
+            actionButton(icon: repeatIcon, label: repeatLabel, active: player.repeatMode != .off) {
+                player.cycleRepeat()
+            }
+            actionButton(icon: "speedometer", label: speedLabel, active: player.playbackRate != 1) {
+                showSpeed = true
+            }
+            actionButton(icon: "list.bullet", label: L.t("up_next"), active: false) {
+                showQueue = true
+            }
+            actionButton(icon: downloadIcon, label: isDownloaded ? L.t("saved") : L.t("save"), active: isDownloaded) {
+                if let c = player.current { download(c) }
+            }
         }
+    }
+
+    private func actionButton(icon: String, label: String, active: Bool,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 18))
+                    .foregroundStyle(active ? AppTheme.accent : AppTheme.onSurfaceVariant)
+                Text(label).font(.system(size: 10))
+                    .foregroundStyle(AppTheme.onSurfaceVariant)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var repeatIcon: String {
+        switch player.repeatMode {
+        case .off, .all: return "repeat"
+        case .one: return "repeat.1"
+        }
+    }
+    private var repeatLabel: String {
+        switch player.repeatMode {
+        case .off: return L.t("repeat_off")
+        case .all: return L.t("repeat_all")
+        case .one: return L.t("repeat_one")
+        }
+    }
+    private var speedLabel: String {
+        let r = player.playbackRate
+        return r == Float(Int(r)) ? "\(Int(r))x" : String(format: "%.1fx", r)
     }
 
     private var isFav: Bool { player.current.map { history.isFavorite($0) } ?? false }
