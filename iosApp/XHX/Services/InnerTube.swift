@@ -194,6 +194,18 @@ final class InnerTube {
         return (Self.parseTracks(json, limit: 100), Self.parsePlaylists(json))
     }
 
+    /// A YouTube Music "radio" (auto-mix) seeded by a song — Dial's Start radio.
+    func radio(forVideoId id: String) async throws -> [YTTrack] {
+        let body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "videoId": id,
+            "playlistId": "RDAMVM" + id,
+            "isAudioOnly": true,
+        ]
+        let json = try await post("next", body: body, nameId: 67, version: "1.20240701.01.00")
+        return Self.parsePanelTracks(json)
+    }
+
     /// Resolves a videoId to a playable audio URL.
     func resolveAudio(videoId: String) async throws -> PlayableAudio {
         var lastError: Error = StreamError.noFormats
@@ -420,6 +432,25 @@ final class InnerTube {
         return found.filter { seen.insert($0.id).inserted }.prefix(limit).map { $0 }
     }
 
+    /// Tracks from a `playlistPanelRenderer` (the radio / "next" panel).
+    static func parsePanelTracks(_ json: [String: Any]) -> [YTTrack] {
+        var found: [YTTrack] = []
+        walk(json) { obj in
+            guard let p = obj["playlistPanelVideoRenderer"] as? [String: Any],
+                  let vid = p["videoId"] as? String else { return }
+            let title = runsText((p["title"] as? [String: Any])?["runs"])
+            guard !title.isEmpty else { return }
+            let artist = runsText((p["longBylineText"] as? [String: Any])?["runs"])
+            let durStr = runsText((p["lengthText"] as? [String: Any])?["runs"])
+            found.append(YTTrack(id: "youtube:" + vid, title: title,
+                                 artist: artist.isEmpty ? "YouTube Music" : artist,
+                                 duration: parseDuration(durStr),
+                                 thumbnail: thumbnailURL(p)))
+        }
+        var seen = Set<String>()
+        return found.filter { seen.insert($0.id).inserted }
+    }
+
     static func track(from renderer: [String: Any]) -> YTTrack? {
         var videoId: String?
         if let w = renderer["playlistItemData"] as? [String: Any] { videoId = w["videoId"] as? String }
@@ -437,8 +468,7 @@ final class InnerTube {
         return YTTrack(id: id, title: title ?? "Unknown", artist: artist, duration: duration, thumbnail: thumb, isLive: live)
     }
 
-    static func parsePlaylists(_ json: [String: Any]) -> [YTPlaylist] {
-        var out: [YTPlaylist] = []
+    static func parsePlaylists(_ json: [String: Any]) -> [YTPlaylist] {        var out: [YTPlaylist] = []
         walk(json) { obj in
             guard let r = obj["musicTwoRowItemRenderer"] as? [String: Any] else { return }
             if let p = playlist(from: r) { out.append(p) }

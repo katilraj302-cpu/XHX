@@ -118,6 +118,12 @@ struct TrackListView: View {
             }
 
             Button {
+                player.startRadio(t)
+            } label: {
+                Label(L.t("start_radio"), systemImage: "dot.radiowaves.left.and.right")
+            }
+
+            Button {
                 if downloads.isDownloaded(t) { downloads.remove(t) } else { downloads.download(t) }
             } label: {
                 Label(downloads.isDownloaded(t) ? L.t("remove") : L.t("download"),

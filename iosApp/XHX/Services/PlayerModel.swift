@@ -83,6 +83,20 @@ final class PlayerModel: ObservableObject {
         Task { await load(track, autoPlay: true) }
     }
 
+    /// Start a YouTube Music radio (auto-mix) seeded from this song.
+    func startRadio(_ track: YTTrack) {
+        guard track.sourceID == SourceID.youtube else { return }
+        status = L.t("cast_expanded_controller_loading")
+        Task {
+            if let list = try? await InnerTube.shared.radio(forVideoId: track.rawID), !list.isEmpty {
+                setQueue(list)
+            } else {
+                status = ""
+                next()
+            }
+        }
+    }
+
     func togglePlay() {
         if isPlaying {
             active.pause()

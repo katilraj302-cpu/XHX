@@ -66,6 +66,10 @@ struct NowPlayingView: View {
             Text(L.t("now_playing")).font(.system(size: 11, weight: .bold))
                 .foregroundStyle(AppTheme.onSurfaceVariant)
             Spacer()
+            Button { if let c = player.current { player.startRadio(c) } } label: {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .foregroundStyle(AppTheme.onSurfaceVariant)
+            }.buttonStyle(.plain)
             Button { showSleepTimer = true } label: {
                 Image(systemName: player.sleepTimerEndsAt != nil ? "moon.zzz.fill" : "moon.zzz")
                     .foregroundStyle(player.sleepTimerEndsAt != nil ? AppTheme.accent : AppTheme.onSurfaceVariant)
