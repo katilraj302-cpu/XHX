@@ -1,9 +1,18 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var downloads: DownloadManager
+    @EnvironmentObject var history: HistoryStore
+    @EnvironmentObject var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
+
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var exportDoc: JSONDocument?
+    @State private var status: String?
+    @State private var statusIsError = false
 
     var body: some View {
         NavigationStack {
@@ -87,15 +96,19 @@ struct SettingsView: View {
                     }
                 }
 
-                // MARK: Data
+                // MARK: Data (import / export)
                 Section(L.t("advanced_options")) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("export_data"))
-                        Text(L.t("export_data_subtitle")).font(.caption).foregroundStyle(.secondary)
+                    Button { exportNow() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("export_data"))
+                            Text(L.t("export_data_subtitle")).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("import_data"))
-                        Text(L.t("import_data_subtitle")).font(.caption).foregroundStyle(.secondary)
+                    Button { showImporter = true } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("import_data"))
+                            Text(L.t("import_data_subtitle")).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -115,13 +128,83 @@ struct SettingsView: View {
                     Button(L.t("done")) { dismiss() }
                 }
             }
+            .fileExporter(isPresented: $showExporter, document: exportDoc,
+                          contentType: .json, defaultFilename: "XHX-backup") { result in
+                switch result {
+                case .success: status = L.f("export_succeeded", "XHX"); statusIsError = false
+                case .failure(let e): status = L.f("export_failed", e.localizedDescription); statusIsError = true
+                }
+            }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+                handleImport(result)
+            }
+            .alert(status ?? "", isPresented: Binding(get: { status != nil },
+                                                     set: { if !$0 { status = nil } })) {
+                Button(L.t("done")) { status = nil }
+            }
         }
         .preferredColorScheme(.dark)
+    }
+
+    // MARK: Actions
+
+    private func exportNow() {
+        let settings = Backup.Settings(aiMixEnabled: player.aiMixEnabled,
+                                       crossfadeSeconds: player.crossfadeSeconds,
+                                       shuffleEnabled: player.shuffleEnabled,
+                                       repeatAll: player.repeatAll)
+        let backup = BackupService.make(current: settings, history: history,
+                                        recentSearches: library.recentSearches)
+        guard let data = try? BackupService.encode(backup) else {
+            status = L.f("export_failed", "encode"); statusIsError = true; return
+        }
+        exportDoc = JSONDocument(data: data)
+        showExporter = true
+    }
+
+    private func handleImport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url),
+                  let backup = try? BackupService.decode(data) else {
+                status = L.f("import_failed", L.t("no_results")); statusIsError = true; return
+            }
+            history.restore(backup)
+            library.recentSearches = backup.recentSearches
+            if let s = backup.settings {
+                player.aiMixEnabled = s.aiMixEnabled
+                player.crossfadeSeconds = s.crossfadeSeconds
+                player.shuffleEnabled = s.shuffleEnabled
+                player.repeatAll = s.repeatAll
+            }
+            status = L.f("import_succeeded", "XHX", "1"); statusIsError = false
+        case .failure(let e):
+            status = L.f("import_failed", e.localizedDescription); statusIsError = true
+        }
     }
 
     private func byteString(_ bytes: Int64) -> String {
         let f = ByteCountFormatter()
         f.countStyle = .file
         return f.string(fromByteCount: bytes)
+    }
+}
+
+/// A JSON file wrapper used by the export sheet.
+struct JSONDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }

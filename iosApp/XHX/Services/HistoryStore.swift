@@ -58,6 +58,15 @@ final class HistoryStore: ObservableObject {
         save()
     }
 
+    /// Replace all local data with an imported backup.
+    func restore(_ b: Backup) {
+        favorites = b.favorites.map(\.track)
+        recent = b.recent.map(\.track)
+        playCounts = b.playCounts
+        events = b.events
+        save()
+    }
+
     func recordPlay(_ t: YTTrack) {
         recent.removeAll { $0.id == t.id }
         recent.insert(t, at: 0)
