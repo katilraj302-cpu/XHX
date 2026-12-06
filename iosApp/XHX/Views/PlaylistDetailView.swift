@@ -13,7 +13,7 @@ struct PlaylistDetailView: View {
                     ZStack { AppTheme.background.ignoresSafeArea(); ProgressView().tint(AppTheme.accent) }
                 } else {
                     TrackListView(title: playlist.title, tracks: tracks, mode: .plain,
-                                  emptyText: L.t("no_results"))
+                                  emptyText: L.t("no_results"), showsDownloadAll: true)
                 }
             }
             .toolbar {

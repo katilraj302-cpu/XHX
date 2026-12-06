@@ -11,6 +11,7 @@ struct TrackListView: View {
     let tracks: [YTTrack]
     var mode: TrackListMode = .plain
     var emptyText: String = L.t("library_empty")
+    var showsDownloadAll: Bool = false
 
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var history: HistoryStore
@@ -52,6 +53,13 @@ struct TrackListView: View {
                             .foregroundStyle(AppTheme.onBackground)
                         }.buttonStyle(.plain)
                         Spacer()
+                        if showsDownloadAll && !tracks.isEmpty {
+                            Button { downloadAll() } label: {
+                                Image(systemName: "arrow.down.circle")
+                                    .font(.system(size: 20))
+                                    .foregroundStyle(AppTheme.accent)
+                            }.buttonStyle(.plain)
+                        }
                     }
                     .padding(.horizontal, 16).padding(.top, 12)
 
@@ -86,6 +94,12 @@ struct TrackListView: View {
         var c = URLComponents(string: "https://music.youtube.com/search")
         c?.queryItems = [URLQueryItem(name: "q", value: "\(t.title) \(t.artist)")]
         return c?.url ?? URL(string: "https://music.youtube.com")!
+    }
+
+    private func downloadAll() {
+        for t in tracks where !downloads.isDownloaded(t) {
+            downloads.download(t)
+        }
     }
 
     private func row(_ t: YTTrack) -> some View {
