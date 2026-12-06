@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var statusIsError = false
     @AppStorage("xhx.loudness") private var loudness = false
+    @AppStorage("xhx.speedDial.on") private var showSpeedDial = true
 
     var body: some View {
         NavigationStack {
@@ -62,6 +63,9 @@ struct SettingsView: View {
                 // MARK: Playback
                 Section(L.t("playback")) {
                     Toggle(L.t("shuffle"), isOn: $player.shuffleEnabled)
+                    Toggle(L.t("speed_dials_setting"), isOn: $showSpeedDial)
+                    Text(L.t("speed_dials_setting_subtitle"))
+                        .font(.footnote).foregroundStyle(.secondary)
                     Picker(selection: $player.repeatMode) {
                         Text(L.t("repeat_off")).tag(PlayerModel.RepeatMode.off)
                         Text(L.t("repeat_all")).tag(PlayerModel.RepeatMode.all)

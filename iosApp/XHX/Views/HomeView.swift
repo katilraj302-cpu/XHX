@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
     @ObservedObject private var speedDial = SpeedDialStore.shared
+    @AppStorage("xhx.speedDial.on") private var showSpeedDial = true
     var onOpenSearch: () -> Void = {}
     var onSearch: (String) -> Void = { _ in }
     @State private var selectedPlaylist: YTPlaylist?
@@ -26,7 +27,7 @@ struct HomeView: View {
                 }
                 .padding(.top, 8)
 
-                speedDialRow
+                if showSpeedDial { speedDialRow }
 
                 Button(action: onOpenSearch) {
                     HStack(spacing: 10) {
