@@ -1,0 +1,30 @@
+import SwiftUI
+
+struct PlaylistDetailView: View {
+    let playlist: YTPlaylist
+    @State private var tracks: [YTTrack] = []
+    @State private var loading = true
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if loading {
+                    ZStack { AppTheme.background.ignoresSafeArea(); ProgressView().tint(AppTheme.accent) }
+                } else {
+                    TrackListView(title: playlist.title, tracks: tracks, mode: .plain,
+                                  emptyText: "Is playlist me songs nahi mile.")
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .task {
+            do { tracks = try await InnerTube.shared.playlistTracks(browseId: playlist.id) }
+            catch { tracks = [] }
+            loading = false
+        }
+    }
+}

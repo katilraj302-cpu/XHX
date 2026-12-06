@@ -4,6 +4,7 @@ struct PlaylistsView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
     @State private var showSettings = false
+    @State private var selected: YTPlaylist?
 
     var body: some View {
         ScrollView {
@@ -23,9 +24,7 @@ struct PlaylistsView: View {
                 }
 
                 ForEach(library.playlists) { p in
-                    Button {
-                        player.setQueue(library.queueForPlaylist(p))
-                    } label: {
+                    Button { selected = p } label: {
                         HStack(spacing: 14) {
                             ArtworkTile(title: p.title, url: p.thumbnail)
                                 .frame(width: 52, height: 52)
@@ -38,6 +37,7 @@ struct PlaylistsView: View {
                                 }
                             }
                             Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(AppTheme.onSurfaceVariant)
                         }
                     }
                     .buttonStyle(.plain)
@@ -46,8 +46,9 @@ struct PlaylistsView: View {
             .padding(.horizontal, 16).padding(.bottom, 160)
         }
         .background(AppTheme.background)
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $selected) { p in
+            PlaylistDetailView(playlist: p)
         }
     }
 }

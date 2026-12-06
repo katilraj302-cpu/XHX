@@ -4,6 +4,16 @@ struct SearchView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
     @State private var query = ""
+    @State private var sourceFilter = "all"
+
+    private var chips: [(id: String, name: String)] {
+        [("all", "All")] + SourceRegistry.shared.all.map { ($0.id, $0.displayName) }
+    }
+
+    private var results: [YTTrack] {
+        sourceFilter == "all" ? library.searchResults
+            : library.searchResults.filter { $0.sourceID == sourceFilter }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,11 +39,25 @@ struct SearchView: View {
             .padding(.horizontal, 14).padding(.vertical, 11)
             .background(AppTheme.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
 
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(chips.enumerated()), id: \.offset) { _, c in
+                        Button { sourceFilter = c.id } label: {
+                            Text(c.name)
+                                .font(.system(size: 12, weight: .semibold))
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(sourceFilter == c.id ? AnyShapeStyle(AppTheme.brandGradient) : AnyShapeStyle(AppTheme.surfaceVariant), in: Capsule())
+                                .foregroundStyle(sourceFilter == c.id ? .white : AppTheme.onSurfaceVariant)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+
             ScrollView {
                 LazyVStack(spacing: 4) {
-                    ForEach(library.searchResults) { t in
+                    ForEach(results) { t in
                         Button {
-                            player.playTrack(t, in: library.searchResults)
+                            player.playTrack(t, in: results)
                         } label: {
                             HStack(spacing: 12) {
                                 ArtworkTile(title: t.title, url: t.thumbnail)
@@ -41,8 +65,17 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(t.title).font(.system(size: 15, weight: .semibold))
                                         .foregroundStyle(AppTheme.onBackground).lineLimit(1)
-                                    Text(t.artist).font(.system(size: 12))
-                                        .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                                    HStack(spacing: 6) {
+                                        Text(t.artist).font(.system(size: 12))
+                                            .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                                        if t.sourceID != SourceID.youtube {
+                                            Text(SourceRegistry.shared.source(t.sourceID)?.displayName ?? t.sourceID)
+                                                .font(.system(size: 9, weight: .bold))
+                                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                                .background(AppTheme.surfaceVariant, in: Capsule())
+                                                .foregroundStyle(AppTheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
                                 Spacer()
                                 if t.duration > 0 {
@@ -57,9 +90,10 @@ struct SearchView: View {
                 }
             }
 
-            if library.searchResults.isEmpty && !library.loading {
+            if results.isEmpty && !library.loading {
                 Spacer()
-                Text("Search YouTube Music").foregroundStyle(AppTheme.onSurfaceVariant)
+                Text("Search YouTube Music, JioSaavn, SoundCloud")
+                    .foregroundStyle(AppTheme.onSurfaceVariant)
                     .frame(maxWidth: .infinity)
                 Spacer()
             }

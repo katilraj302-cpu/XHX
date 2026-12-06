@@ -97,6 +97,17 @@ final class InnerTube {
         return (playlists, tracks)
     }
 
+    /// Load the songs inside a playlist / album (browseId from a two-row item).
+    func playlistTracks(browseId: String) async throws -> [YTTrack] {
+        let id = browseId.hasPrefix("VL") ? browseId : "VL" + browseId
+        let body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "browseId": id,
+        ]
+        let json = try await post("browse", body: body, nameId: 67, version: "1.20240701.01.00")
+        return Self.parseTracks(json, limit: 300)
+    }
+
     /// Resolves a videoId to a playable audio URL.
     func resolveAudio(videoId: String) async throws -> PlayableAudio {
         var lastError: Error = StreamError.noFormats

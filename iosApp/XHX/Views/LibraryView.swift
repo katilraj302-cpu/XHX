@@ -14,6 +14,7 @@ struct LibraryView: View {
         Item(id: "Downloaded", icon: "arrow.down.circle.fill"),
         Item(id: "Liked", icon: "heart.fill"),
         Item(id: "History", icon: "clock.arrow.circlepath"),
+        Item(id: "Stats", icon: "chart.bar.fill"),
     ]
 
     var body: some View {
@@ -72,6 +73,8 @@ struct LibraryView: View {
             TrackListView(title: "History", tracks: history.recent, mode: .history, emptyText: "Abhi kuch play nahi kiya.")
         case "Playlists":
             PlaylistsView()
+        case "Stats":
+            StatsView()
         default:
             Text("—")
         }
