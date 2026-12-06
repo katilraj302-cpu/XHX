@@ -84,15 +84,32 @@ final class SourceRegistry {
     /// Tracks whose audio URL is already known (e.g. podcast episodes).
     private var directURLs: [String: PlayableAudio] = [:]
 
+    private let orderKey = "xhx.sources.order"
+
     private init() {
         register(InnerTubeSource())
         register(JioSaavnSource())
         register(SoundCloudSource())
+        applyStoredOrder()
     }
 
     func register(_ s: MusicSource) {
         if byID[s.id] == nil { all.append(s) }
         byID[s.id] = s
+    }
+
+    /// Move a source within the fallback order (drag-to-reorder in Settings).
+    func move(from: IndexSet, to: Int) {
+        all.move(fromOffsets: from, toOffset: to)
+        UserDefaults.standard.set(all.map { $0.id }, forKey: orderKey)
+    }
+
+    private func applyStoredOrder() {
+        guard let ids = UserDefaults.standard.array(forKey: orderKey) as? [String], !ids.isEmpty else { return }
+        var ordered: [MusicSource] = []
+        for id in ids { if let s = byID[id] { ordered.append(s) } }
+        for s in all where !ordered.contains(where: { $0.id == s.id }) { ordered.append(s) }
+        all = ordered
     }
 
     func source(_ id: String) -> MusicSource? { byID[id] }

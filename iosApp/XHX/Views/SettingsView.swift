@@ -109,16 +109,14 @@ struct SettingsView: View {
 
                 // MARK: Sources
                 Section(L.t("sources")) {
-                    ForEach(Array(SourceRegistry.shared.all.enumerated()), id: \.offset) { _, s in
-                        HStack {
-                            Circle().fill(Color(hex: s.accentHex)).frame(width: 10, height: 10)
-                            Text(s.displayName)
-                            Spacer()
-                            Text(s.id).font(.caption).foregroundStyle(.secondary)
+                    NavigationLink {
+                        SourcesView()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("sources"))
+                            Text(L.t("sources_subtitle")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Text(L.t("sources_order_header"))
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
 
                 // MARK: Downloads
