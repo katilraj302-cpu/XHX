@@ -27,6 +27,14 @@ struct HomeShelf: Identifiable {
     let tracks: [YTTrack]
 }
 
+/// A mood / genre button from the Explore page.
+struct ExploreCategory: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let browseId: String
+    let params: String?
+}
+
 struct PlayableAudio {
     let url: URL
     let mimeType: String
@@ -147,6 +155,43 @@ final class InnerTube {
         ]
         let json = try await post("browse", body: body, nameId: 67, version: "1.20240701.01.00")
         return Self.parseTracks(json, limit: 300)
+    }
+
+    // MARK: Explore — moods & genres
+
+    /// The "Moods & moments" / "Genres" navigation buttons on YouTube Music.
+    func moodGenres() async throws -> [ExploreCategory] {
+        let body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "browseId": "FEmusic_moods_and_genres",
+        ]
+        let json = try await post("browse", body: body, nameId: 67, version: "1.20240701.01.00")
+        var out: [ExploreCategory] = []
+        var seen = Set<String>()
+        Self.walk(json) { obj in
+            guard let nav = obj["musicNavigationButtonRenderer"] as? [String: Any] else { return }
+            let title = Self.runsText((nav["buttonText"] as? [String: Any])?["runs"])
+            guard !title.isEmpty,
+                  let cmd = nav["clickCommand"] as? [String: Any],
+                  let ep = cmd["browseEndpoint"] as? [String: Any],
+                  let bid = ep["browseId"] as? String else { return }
+            let params = ep["params"] as? String
+            let key = bid + (params ?? "")
+            guard seen.insert(key).inserted else { return }
+            out.append(ExploreCategory(id: key, title: title, browseId: bid, params: params))
+        }
+        return out
+    }
+
+    /// Contents of a mood / genre category (playlists, and sometimes tracks).
+    func browseItems(browseId: String, params: String?) async throws -> (tracks: [YTTrack], playlists: [YTPlaylist]) {
+        var body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "browseId": browseId,
+        ]
+        if let p = params { body["params"] = p }
+        let json = try await post("browse", body: body, nameId: 67, version: "1.20240701.01.00")
+        return (Self.parseTracks(json, limit: 100), Self.parsePlaylists(json))
     }
 
     /// Resolves a videoId to a playable audio URL.
@@ -410,6 +455,12 @@ final class InnerTube {
         }
         return YTPlaylist(id: browseId ?? UUID().uuidString, title: title,
                           subtitle: cols.dropFirst().first?.text ?? "", thumbnail: thumbnailURL(r))
+    }
+
+    /// Joined text of a `runs` array ([{ "text": "…" }, …]).
+    static func runsText(_ runs: Any?) -> String {
+        guard let runs = runs as? [[String: Any]] else { return "" }
+        return runs.compactMap { $0["text"] as? String }.joined()
     }
 
     /// Title of a carousel shelf header, if present.

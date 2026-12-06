@@ -6,6 +6,7 @@ struct HomeView: View {
     var onOpenSearch: () -> Void = {}
     var onSearch: (String) -> Void = { _ in }
     @State private var selectedPlaylist: YTPlaylist?
+    @State private var showExplore = false
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -55,6 +56,19 @@ struct HomeView: View {
                     Text(err).font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
 
+                Button { showExplore = true } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "square.grid.2x2")
+                        Text(L.t("explore")).font(.system(size: 14, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 12))
+                            .foregroundStyle(AppTheme.onSurfaceVariant)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(AppTheme.surfaceVariant, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(AppTheme.onBackground)
+                }.buttonStyle(.plain)
+
                 if library.homeShelves.isEmpty {
                     Text(L.t("top_picks_for_you")).font(AppTheme.display(20, weight: .bold))
 
@@ -94,6 +108,9 @@ struct HomeView: View {
         .background(AppTheme.background)
         .sheet(item: $selectedPlaylist) { p in
             PlaylistDetailView(playlist: p)
+        }
+        .sheet(isPresented: $showExplore) {
+            ExploreView().environmentObject(player)
         }
     }
 }
