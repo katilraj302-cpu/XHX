@@ -35,7 +35,7 @@ final class LibraryStore: ObservableObject {
                 playlists = pls
                 errorText = nil
             } catch {
-                errorText = "Offline mode — showing sample library."
+                errorText = L.t("no_internet_connection")
             }
             loading = false
         }
@@ -48,7 +48,7 @@ final class LibraryStore: ObservableObject {
         Task {
             let merged = await SourceRegistry.shared.searchAll(query, limitPerSource: 20)
             searchResults = merged
-            errorText = merged.isEmpty ? "No results." : nil
+            errorText = merged.isEmpty ? L.t("no_results") : nil
             loading = false
         }
     }

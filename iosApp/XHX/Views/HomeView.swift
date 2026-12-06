@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var player: PlayerModel
+    var onOpenSearch: () -> Void = {}
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -19,6 +20,19 @@ struct HomeView: View {
                     .padding(.top, 6)
                 }
                 .padding(.top, 8)
+
+                Button(action: onOpenSearch) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.onSurfaceVariant)
+                        Text(L.t("search_hint")).foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .background(AppTheme.surfaceVariant, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Text(L.t("find_your_mood")).font(AppTheme.display(18, weight: .bold))
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {

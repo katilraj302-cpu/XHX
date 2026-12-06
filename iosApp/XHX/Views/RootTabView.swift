@@ -13,7 +13,7 @@ struct RootTabView: View {
 
             Group {
                 switch tab {
-                case 0: HomeView()
+                case 0: HomeView(onOpenSearch: { tab = 4 })
                 case 1: PlaylistsView()
                 case 2: PodcastsView()
                 case 3: LibraryView()
