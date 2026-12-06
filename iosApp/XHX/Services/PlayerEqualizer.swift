@@ -89,11 +89,12 @@ final class PlayerEqualizer: ObservableObject {
 
     private init() {
         enabled = UserDefaults.standard.bool(forKey: enabledKey)
-        preset = Preset(rawValue: UserDefaults.standard.string(forKey: presetKey) ?? "") ?? .flat
+        let chosen = Preset(rawValue: UserDefaults.standard.string(forKey: presetKey) ?? "") ?? .flat
+        preset = chosen
         if let g = UserDefaults.standard.array(forKey: gainsKey) as? [Double], g.count == Self.bandCount {
             gains = g
         } else {
-            gains = preset.gains
+            gains = chosen.gains
         }
         balance = UserDefaults.standard.double(forKey: balanceKey)
         syncLive()
