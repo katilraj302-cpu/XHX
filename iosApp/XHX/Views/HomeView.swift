@@ -5,6 +5,7 @@ struct HomeView: View {
     @EnvironmentObject var player: PlayerModel
     var onOpenSearch: () -> Void = {}
     var onSearch: (String) -> Void = { _ in }
+    @State private var selectedPlaylist: YTPlaylist?
     private let chips = ["shelf_relax", "shelf_romance", "shelf_feel_good",
                          "shelf_party", "shelf_workout", "shelf_focus"]
 
@@ -54,22 +55,28 @@ struct HomeView: View {
                     Text(err).font(.system(size: 12)).foregroundStyle(AppTheme.onSurfaceVariant)
                 }
 
-                Text(L.t("top_picks_for_you")).font(AppTheme.display(20, weight: .bold))
+                if library.homeShelves.isEmpty {
+                    Text(L.t("top_picks_for_you")).font(AppTheme.display(20, weight: .bold))
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    ForEach(library.homeTracks) { t in
-                        Button {
-                            player.playTrack(t, in: library.homeTracks)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ArtworkTile(title: t.title, url: t.thumbnail)
-                                Text(t.title).font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(AppTheme.onBackground).lineLimit(1)
-                                Text(t.artist).font(.system(size: 12))
-                                    .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                        ForEach(library.homeTracks) { t in
+                            Button {
+                                player.playTrack(t, in: library.homeTracks)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ArtworkTile(title: t.title, url: t.thumbnail)
+                                    Text(t.title).font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                    Text(t.artist).font(.system(size: 12))
+                                        .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    }
+                } else {
+                    ForEach(library.homeShelves) { shelf in
+                        HomeShelfView(shelf: shelf) { p in selectedPlaylist = p }
                     }
                 }
 
@@ -85,6 +92,56 @@ struct HomeView: View {
             .padding(.bottom, 160)
         }
         .background(AppTheme.background)
+        .sheet(item: $selectedPlaylist) { p in
+            PlaylistDetailView(playlist: p)
+        }
+    }
+}
+
+/// One titled carousel on the Home page (tracks and/or playlists).
+struct HomeShelfView: View {
+    let shelf: HomeShelf
+    var onPlaylistTap: (YTPlaylist) -> Void = { _ in }
+    @EnvironmentObject var player: PlayerModel
+
+    private let tile: CGFloat = 150
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !shelf.title.isEmpty {
+                Text(shelf.title).font(AppTheme.display(20, weight: .bold))
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(shelf.playlists) { p in
+                        Button { onPlaylistTap(p) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ArtworkTile(title: p.title, url: p.thumbnail).frame(width: tile)
+                                Text(p.title).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                Text(p.subtitle).font(.system(size: 11))
+                                    .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                            }
+                            .frame(width: tile)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(shelf.tracks) { t in
+                        Button { player.playTrack(t, in: shelf.tracks) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ArtworkTile(title: t.title, url: t.thumbnail).frame(width: tile)
+                                Text(t.title).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(AppTheme.onBackground).lineLimit(1)
+                                Text(t.artist).font(.system(size: 11))
+                                    .foregroundStyle(AppTheme.onSurfaceVariant).lineLimit(1)
+                            }
+                            .frame(width: tile)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 }
 

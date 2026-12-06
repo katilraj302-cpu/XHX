@@ -2007,6 +2007,9 @@ youtube_request_rejected WW91VHViZSBNdXNpYyByZWplY3RlZCB0aGUgcmVxdWVzdC4gVHJ5IHN
 
     static func has(_ key: String) -> Bool { table[key] != nil }
 
+    /// Human-readable name of the language currently shown.
+    static var currentLanguageName: String { lang == "hi" ? "हिन्दी" : "English" }
+
     /// Multi-variant strings (e.g. lyrics loading lines) split on " | ".
     static func variants(_ key: String) -> [String] {
         t(key).components(separatedBy: " | ")

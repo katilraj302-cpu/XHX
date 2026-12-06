@@ -7,6 +7,7 @@ import Combine
 final class LibraryStore: ObservableObject {
 
     @Published var homeTracks: [YTTrack] = []
+    @Published var homeShelves: [HomeShelf] = []
     @Published var playlists: [YTPlaylist] = []
     @Published var searchResults: [YTTrack] = []
     @Published var loading = false
@@ -30,9 +31,17 @@ final class LibraryStore: ObservableObject {
         loading = true
         Task {
             do {
-                let (pls, tracks) = try await InnerTube.shared.homeShelves()
-                if !tracks.isEmpty { homeTracks = tracks }
-                playlists = pls
+                let shelves = try await InnerTube.shared.homeFeed()
+                if !shelves.isEmpty {
+                    homeShelves = shelves
+                    let tracks = shelves.flatMap { $0.tracks }
+                    if !tracks.isEmpty { homeTracks = tracks }
+                    playlists = shelves.flatMap { $0.playlists }
+                } else {
+                    let (pls, tracks) = try await InnerTube.shared.homeShelves()
+                    if !tracks.isEmpty { homeTracks = tracks }
+                    playlists = pls
+                }
                 errorText = nil
             } catch {
                 errorText = L.t("no_internet_connection")

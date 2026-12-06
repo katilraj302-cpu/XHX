@@ -19,6 +19,14 @@ struct YTPlaylist: Identifiable, Hashable {
     var trackCount: Int = 0
 }
 
+/// One titled carousel on the Home page ("Quick picks", "Listen again", …).
+struct HomeShelf: Identifiable {
+    let id: String
+    let title: String
+    let playlists: [YTPlaylist]
+    let tracks: [YTTrack]
+}
+
 struct PlayableAudio {
     let url: URL
     let mimeType: String
@@ -95,6 +103,39 @@ final class InnerTube {
         let tracks = Self.parseTracks(json, limit: 24)
         let playlists = Self.parsePlaylists(json)
         return (playlists, tracks)
+    }
+
+    /// Home page as a list of titled shelves, mirroring the real Dial home.
+    func homeFeed() async throws -> [HomeShelf] {
+        let body: [String: Any] = [
+            "context": ["client": webRemixClient()],
+            "browseId": "FEmusic_home",
+        ]
+        let json = try await post("browse", body: body, nameId: 67, version: "1.20240701.01.00")
+        var shelves: [HomeShelf] = []
+        Self.walk(json) { obj in
+            guard let carousel = obj["musicCarouselShelfRenderer"] as? [String: Any] else { return }
+            let title = Self.headerTitle(carousel)
+            var tracks: [YTTrack] = []
+            var playlists: [YTPlaylist] = []
+            if let contents = carousel["contents"] as? [[String: Any]] {
+                for item in contents {
+                    if let r = item["musicResponsiveListItemRenderer"] as? [String: Any],
+                       let t = Self.track(from: r) {
+                        tracks.append(t)
+                    } else if let r = item["musicTwoRowItemRenderer"] as? [String: Any],
+                              let p = Self.playlist(from: r) {
+                        playlists.append(p)
+                    }
+                }
+            }
+            guard !tracks.isEmpty || !playlists.isEmpty else { return }
+            let key = title.isEmpty ? (playlists.first?.id ?? tracks.first?.id ?? UUID().uuidString) : title
+            shelves.append(HomeShelf(id: key, title: title, playlists: playlists, tracks: tracks))
+        }
+        // de-duplicate shelves with the same title, keep order
+        var seen = Set<String>()
+        return shelves.filter { seen.insert($0.id).inserted }
     }
 
     /// Load the songs inside a playlist / album (browseId from a two-row item).
@@ -355,16 +396,35 @@ final class InnerTube {
         var out: [YTPlaylist] = []
         walk(json) { obj in
             guard let r = obj["musicTwoRowItemRenderer"] as? [String: Any] else { return }
-            let cols = flexibleColumns(r)
-            guard let title = cols.first?.text else { return }
-            var browseId: String?
-            walk(r) { o in
-                if let id = o["browseId"] as? String, browseId == nil { browseId = id }
-            }
-            out.append(YTPlaylist(id: browseId ?? UUID().uuidString, title: title,
-                                  subtitle: cols.dropFirst().first?.text ?? "", thumbnail: thumbnailURL(r)))
+            if let p = playlist(from: r) { out.append(p) }
         }
         return out
+    }
+
+    static func playlist(from r: [String: Any]) -> YTPlaylist? {
+        let cols = flexibleColumns(r)
+        guard let title = cols.first?.text else { return nil }
+        var browseId: String?
+        walk(r) { o in
+            if let id = o["browseId"] as? String, browseId == nil { browseId = id }
+        }
+        return YTPlaylist(id: browseId ?? UUID().uuidString, title: title,
+                          subtitle: cols.dropFirst().first?.text ?? "", thumbnail: thumbnailURL(r))
+    }
+
+    /// Title of a carousel shelf header, if present.
+    static func headerTitle(_ carousel: [String: Any]) -> String {
+        var title = ""
+        if let header = carousel["header"] as? [String: Any] {
+            walk(header) { o in
+                guard title.isEmpty,
+                      let r = o["musicCarouselShelfBasicHeaderRenderer"] as? [String: Any],
+                      let t = r["title"] as? [String: Any],
+                      let runs = t["runs"] as? [[String: Any]] else { return }
+                title = runs.compactMap { $0["text"] as? String }.joined()
+            }
+        }
+        return title
     }
 
     struct Column { let text: String; let isDuration: Bool }
