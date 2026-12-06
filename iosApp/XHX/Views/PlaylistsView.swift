@@ -9,6 +9,9 @@ struct PlaylistsView: View {
     @State private var localSelected: StoredPlaylist?
     @State private var showNew = false
     @State private var newName = ""
+    @State private var renameTarget: StoredPlaylist?
+    @State private var renameText = ""
+    @State private var deleteTarget: StoredPlaylist?
 
     var body: some View {
         ScrollView {
@@ -44,6 +47,15 @@ struct PlaylistsView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button {
+                                renameTarget = p
+                                renameText = p.name
+                            } label: { Label(L.t("rename"), systemImage: "pencil") }
+                            Button(role: .destructive) {
+                                deleteTarget = p
+                            } label: { Label(L.t("delete"), systemImage: "trash") }
+                        }
                     }
 
                     Text(L.t("library")).font(AppTheme.display(18, weight: .bold)).padding(.top, 6)
@@ -91,6 +103,25 @@ struct PlaylistsView: View {
                 store.create(newName)
                 newName = ""
             }
+        }
+        .alert(L.t("rename"), isPresented: Binding(get: { renameTarget != nil },
+                                                  set: { if !$0 { renameTarget = nil } })) {
+            TextField(L.t("playlist_name"), text: $renameText)
+            Button(L.t("cancel"), role: .cancel) { renameTarget = nil }
+            Button(L.t("done")) {
+                if let t = renameTarget { store.rename(t.id, to: renameText) }
+                renameTarget = nil
+            }
+        }
+        .alert(L.t("delete"), isPresented: Binding(get: { deleteTarget != nil },
+                                                  set: { if !$0 { deleteTarget = nil } })) {
+            Button(L.t("cancel"), role: .cancel) { deleteTarget = nil }
+            Button(L.t("delete"), role: .destructive) {
+                if let t = deleteTarget { store.delete(t.id) }
+                deleteTarget = nil
+            }
+        } message: {
+            Text(deleteTarget?.name ?? "")
         }
     }
 }
