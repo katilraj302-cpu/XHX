@@ -15,6 +15,18 @@ struct NowPlayingView: View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
 
+            // Blurred artwork backdrop, like Dial's now-playing screen.
+            if let url = player.current?.thumbnail {
+                AsyncImage(url: url) { img in
+                    img.resizable().scaledToFill()
+                } placeholder: { Color.clear }
+                .ignoresSafeArea()
+                .blur(radius: 60, opaque: true)
+                .opacity(0.35)
+                .overlay(AppTheme.background.opacity(0.45))
+                .ignoresSafeArea()
+            }
+
             VStack(spacing: 18) {
                 topBar
                 artwork
@@ -80,6 +92,12 @@ struct NowPlayingView: View {
             }.buttonStyle(.plain)
         }
         .padding(.top, 12)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture().onEnded { v in
+                if v.translation.height > 60 { isPresented = false }
+            }
+        )
     }
 
     private var artwork: some View {
