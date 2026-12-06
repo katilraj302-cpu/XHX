@@ -326,7 +326,7 @@ final class PlayerModel: ObservableObject {
             progress = 0
             // Hook already known (preloaded) → start straight at the good part.
             if aiMixEnabled, let k = known, k.highlightLength >= 10 {
-                active.seek(to: CMTime(seconds: k.highlightStart, preferredTimescale: 600))
+                _ = await active.seek(to: CMTime(seconds: k.highlightStart, preferredTimescale: 600))
                 outgoingAnalysis = k
                 highlightStart = k.highlightStart
                 mixBoundary = k.highlightStart + k.highlightLength
