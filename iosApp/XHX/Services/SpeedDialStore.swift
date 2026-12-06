@@ -89,7 +89,7 @@ final class SpeedDialStore: ObservableObject {
     }
 
     private func savePlaylists() {
-        if let data = try? JSONEncoder().encode(playlistPins.map(StoredPlaylist.init)) {
+        if let data = try? JSONEncoder().encode(playlistPins.map(SpeedDialPlaylist.init)) {
             UserDefaults.standard.set(data, forKey: playlistKey)
         }
     }
@@ -106,7 +106,7 @@ final class SpeedDialStore: ObservableObject {
             pins = stored.map(\.track)
         }
         if let data = UserDefaults.standard.data(forKey: playlistKey),
-           let stored = try? JSONDecoder().decode([StoredPlaylist].self, from: data) {
+           let stored = try? JSONDecoder().decode([SpeedDialPlaylist].self, from: data) {
             playlistPins = stored.map(\.playlist)
         }
         if let data = UserDefaults.standard.data(forKey: artistKey),
@@ -130,8 +130,9 @@ struct ArtistPin: Identifiable, Hashable, Codable {
     var thumbURL: URL? { thumb.flatMap { URL(string: $0) } }
 }
 
-/// Codable snapshot of a pinned playlist (survives relaunch).
-struct StoredPlaylist: Codable, Hashable {
+/// Codable snapshot of a playlist *pinned to the speed dial* (distinct from the
+/// local-playlist `StoredPlaylist` in PlaylistStore).
+struct SpeedDialPlaylist: Codable, Hashable {
     let id: String
     let title: String
     let subtitle: String
