@@ -13,6 +13,7 @@ struct TrackListView: View {
     @EnvironmentObject var history: HistoryStore
     @EnvironmentObject var downloads: DownloadManager
     @State private var addTarget: YTTrack?
+    @State private var artistTarget: String?
 
     var body: some View {
         ZStack {
@@ -65,6 +66,23 @@ struct TrackListView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $addTarget) { t in AddToPlaylistView(track: t) }
+        .sheet(item: $artistTarget) { name in
+            NavigationStack { ArtistView(name: name) }
+        }
+    }
+
+    private func shareURL(_ t: YTTrack) -> URL {
+        if t.sourceID == SourceID.youtube {
+            return URL(string: "https://music.youtube.com/watch?v=\(t.rawID)")
+                ?? fallbackURL(t)
+        }
+        return fallbackURL(t)
+    }
+
+    private func fallbackURL(_ t: YTTrack) -> URL {
+        var c = URLComponents(string: "https://music.youtube.com/search")
+        c?.queryItems = [URLQueryItem(name: "q", value: "\(t.title) \(t.artist)")]
+        return c?.url ?? URL(string: "https://music.youtube.com")!
     }
 
     private func row(_ t: YTTrack) -> some View {
@@ -121,6 +139,18 @@ struct TrackListView: View {
                 player.startRadio(t)
             } label: {
                 Label(L.t("start_radio"), systemImage: "dot.radiowaves.left.and.right")
+            }
+
+            if !t.artist.isEmpty {
+                Button {
+                    artistTarget = t.artist
+                } label: {
+                    Label(L.t("artist"), systemImage: "person.fill")
+                }
+            }
+
+            ShareLink(item: shareURL(t)) {
+                Label(L.t("share"), systemImage: "square.and.arrow.up")
             }
 
             Button {
