@@ -126,7 +126,22 @@ struct HomeShelfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !shelf.title.isEmpty {
-                Text(shelf.title).font(AppTheme.display(20, weight: .bold))
+                HStack {
+                    Text(shelf.title).font(AppTheme.display(20, weight: .bold))
+                    Spacer()
+                    if !shelf.tracks.isEmpty {
+                        Button {
+                            player.shuffleEnabled = true
+                            player.playTrack(shelf.tracks.randomElement() ?? shelf.tracks[0], in: shelf.tracks)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "shuffle").font(.system(size: 12, weight: .bold))
+                                Text(L.t("shuffle")).font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundStyle(AppTheme.onSurfaceVariant)
+                        }.buttonStyle(.plain)
+                    }
+                }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
