@@ -91,9 +91,8 @@ struct SettingsView: View {
                 }
 
                 // MARK: Equalizer
-                Section(L.t("playback")) {
+                Section(L.t("equalizer")) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("equalizer"))
                         Text(L.t("equalizer_subtitle"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
