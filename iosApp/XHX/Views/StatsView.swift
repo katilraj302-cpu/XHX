@@ -65,7 +65,7 @@ struct StatsView: View {
                 .padding(.horizontal, 16).padding(.vertical, 10).padding(.bottom, 140)
             }
         }
-        .navigationTitle(L.t("stats"))
+        .navigationTitle(L.t("replay"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

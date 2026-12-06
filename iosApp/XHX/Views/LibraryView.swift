@@ -14,7 +14,7 @@ struct LibraryView: View {
         Item(id: "downloaded", icon: "arrow.down.circle.fill"),
         Item(id: "auto_liked", icon: "heart.fill"),
         Item(id: "history", icon: "clock.arrow.circlepath"),
-        Item(id: "stats", icon: "chart.bar.fill"),
+        Item(id: "your_replay", icon: "chart.bar.fill"),
     ]
 
     var body: some View {
@@ -77,7 +77,7 @@ struct LibraryView: View {
                           emptyText: L.t("history_empty"))
         case "playlists":
             PlaylistsView()
-        case "stats":
+        case "your_replay":
             StatsView()
         default:
             Text("—")
