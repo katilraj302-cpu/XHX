@@ -54,6 +54,7 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         PRODUCT_NAME: XHX
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
           - $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
